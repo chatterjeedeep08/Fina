@@ -1,3 +1,4 @@
+import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
@@ -16,6 +17,8 @@ export interface AppOptions {
   /** Resolves when the database is reachable as fina_app; rejects otherwise. */
   checkDatabase: ReadinessCheck;
   logLevel?: string;
+  /** Browser origins allowed by CORS. Staging and production serve the web app same-origin. */
+  corsOrigins?: string[];
   /** Where logs go; stdout when omitted. For tests. */
   logStream?: NodeJS.WritableStream;
 }
@@ -49,6 +52,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.addHook('onSend', async (req, reply) => {
     void reply.header('x-request-id', req.id);
   });
+
+  if (opts.corsOrigins?.length) {
+    await app.register(cors, {
+      origin: opts.corsOrigins,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    });
+  }
 
   await app.register(swagger, {
     openapi: {

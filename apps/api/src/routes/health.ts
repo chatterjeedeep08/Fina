@@ -4,13 +4,11 @@ import { z } from 'zod';
 
 export type ReadinessCheck = () => Promise<void>;
 
-export const healthResponse = z
-  .object({
-    status: z.enum(['ok', 'unavailable']),
-    version: z.string(),
-    commit: z.string(),
-  })
-  .meta({ id: 'Health' });
+export const healthResponse = z.object({
+  status: z.enum(['ok', 'unavailable']),
+  version: z.string(),
+  commit: z.string(),
+});
 
 interface Options {
   version: string;

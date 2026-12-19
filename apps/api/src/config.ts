@@ -26,6 +26,13 @@ export const configSchema = z
     SENTRY_DSN: optional(z.url()),
     APP_VERSION: z.string().default('0.0.0'),
     GIT_COMMIT: z.string().default('dev'),
+    /** Comma-separated browser origins allowed to call the API. Local web dev only. */
+    CORS_ORIGINS: optional(
+      z
+        .string()
+        .transform((v) => v.split(',').map((o) => o.trim()))
+        .pipe(z.array(z.url())),
+    ),
     BEDROCK_REGION: optional(z.literal('ap-south-1', 'must be ap-south-1')),
     BEDROCK_AGENT_PROFILE_ID: optional(indiaProfileId),
     BEDROCK_FAST_PROFILE_ID: optional(indiaProfileId),

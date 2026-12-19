@@ -73,3 +73,25 @@ test('request logs carry the path but not the query string or client address', a
   expect(all).not.toContain('Acme');
   expect(all).not.toContain('remoteAddress');
 });
+
+describe('CORS', () => {
+  test('is off unless origins are configured', async () => {
+    app = await make();
+    const res = await app.inject({ url: '/health', headers: { origin: 'http://localhost:8081' } });
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  test('allows only the configured origins', async () => {
+    app = await buildApp({
+      version: '1',
+      commit: 'c',
+      checkDatabase: () => Promise.resolve(),
+      logLevel: 'silent',
+      corsOrigins: ['http://localhost:8081'],
+    });
+    const ok = await app.inject({ url: '/health', headers: { origin: 'http://localhost:8081' } });
+    expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    const other = await app.inject({ url: '/health', headers: { origin: 'https://evil.test' } });
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

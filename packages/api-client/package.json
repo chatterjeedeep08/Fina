@@ -9,9 +9,15 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate": "pnpm --filter @fina/api openapi && openapi-typescript openapi.json -o src/schema.ts && prettier --write openapi.json src/schema.ts"
   },
   "devDependencies": {
-    "@fina/config": "workspace:*"
+    "@fina/api": "workspace:*",
+    "@fina/config": "workspace:*",
+    "openapi-typescript": "7.13.0"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
   }
 }

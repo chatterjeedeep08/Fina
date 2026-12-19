@@ -12,7 +12,8 @@
     "migrate": "node --enable-source-maps dist/migrate.js",
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "openapi": "tsx src/openapi.ts ../../packages/api-client/openapi.json"
   },
   "devDependencies": {
     "@fina/config": "workspace:*",
@@ -22,6 +23,7 @@
     "tsx": "4.23.16"
   },
   "dependencies": {
+    "@fastify/cors": "11.4.3",
     "@fastify/swagger": "9.10.0",
     "@fina/db": "workspace:*",
     "@sentry/node": "11.28.0",

@@ -26,6 +26,7 @@ const app = await buildApp({
   commit: config.GIT_COMMIT,
   checkDatabase: databaseCheck(pool),
   logLevel: config.APP_ENV === 'test' ? 'silent' : 'info',
+  ...(config.CORS_ORIGINS && { corsOrigins: config.CORS_ORIGINS }),
 });
 
 const shutdown = async (signal: string) => {

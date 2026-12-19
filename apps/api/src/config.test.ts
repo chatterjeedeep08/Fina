@@ -37,6 +37,14 @@ describe('loadConfig', () => {
     ).toBeDefined();
   });
 
+  test('parses CORS origins as a list of URLs', () => {
+    expect(
+      loadConfig({ ...base, CORS_ORIGINS: 'http://localhost:8081, http://localhost:19006' })
+        .CORS_ORIGINS,
+    ).toEqual(['http://localhost:8081', 'http://localhost:19006']);
+    expect(() => loadConfig({ ...base, CORS_ORIGINS: 'not a url' })).toThrow(/CORS_ORIGINS/);
+  });
+
   test('treats empty strings as unset', () => {
     expect(loadConfig({ ...base, SENTRY_DSN: '', BEDROCK_REGION: '' }).BEDROCK_REGION).toBe(
       undefined,
