@@ -1,0 +1,21 @@
+{
+  "name": "@fina/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@fina/config": "workspace:*"
+  },
+  "dependencies": {
+    "@fina/domain": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
