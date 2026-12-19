@@ -1,0 +1,2 @@
+# Copy to backend.hcl (git-ignored): the bucket infra/bootstrap created.
+bucket = "fina-tfstate-<account-id>"

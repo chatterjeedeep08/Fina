@@ -5,6 +5,7 @@
 #   node dist/server.js   (default) the HTTP API
 #   node dist/worker.js   pg-boss worker
 #   node dist/migrate.js  one-off migrations, as fina_owner
+#   node dist/bootstrap-db.js  once per database: creates the two roles
 
 ARG NODE_VERSION=22
 
@@ -21,21 +22,27 @@ RUN pnpm --filter @fina/api build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @fina/api deploy --prod --legacy /out \
  && cp -r apps/api/dist /out/dist \
- && cp -r packages/db/migrations /out/migrations
+ && cp -r packages/db/migrations /out/migrations \
+ && cp -r packages/db/sql /out/sql
 
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+# RDS certificate authorities, so connections can use sslmode=verify-full.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/certs/rds-global-bundle.pem
 ARG GIT_COMMIT=dev
 ARG APP_VERSION=0.0.0
 ENV NODE_ENV=production \
     GIT_COMMIT=${GIT_COMMIT} \
     APP_VERSION=${APP_VERSION} \
     MIGRATIONS_DIR=/app/migrations \
+    ROLES_SQL=/app/sql/roles.sql \
+    NODE_EXTRA_CA_CERTS=/etc/ssl/certs/rds-global-bundle.pem \
     PORT=3000
 WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
 COPY --from=build --chown=node:node /out/migrations ./migrations
+COPY --from=build --chown=node:node /out/sql ./sql
 USER node
 EXPOSE 3000
 CMD ["node", "--enable-source-maps", "dist/server.js"]
