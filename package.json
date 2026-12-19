@@ -1,0 +1,27 @@
+{
+  "name": "fina",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.18.1",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "prettier": "@fina/config/prettier",
+  "devDependencies": {
+    "@fina/config": "workspace:*",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
