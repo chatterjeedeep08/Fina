@@ -4,7 +4,7 @@ import process from 'node:process';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist/**', 'coverage/**', '**/*.config.*'] },
+  { ignores: ['dist/**', 'coverage/**', '**/*.config.*', '**/*.mjs'] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   {
@@ -21,6 +21,15 @@ export default defineConfig(
     // A session-level SET would leak one user's id to the next request that
     // gets the same pooled connection.
     rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+          ignoreRestSiblings: true,
+        },
+      ],
       /* eslint-disable no-restricted-syntax -- the selectors below match their own text */
       'no-restricted-syntax': [
         'error',
