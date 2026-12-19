@@ -1,0 +1,144 @@
+name: Deploy staging
+
+# Every push to main goes to staging. The job needs the STAGING_* repository
+# variables that `terraform output github_variables` prints (docs/runbook.md);
+# until they exist it is skipped.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC -> AWS; no long-lived keys
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.STAGING_ECR_REPOSITORY }}
+  CLUSTER: ${{ vars.STAGING_ECS_CLUSTER }}
+  SERVICE: ${{ vars.STAGING_ECS_SERVICE }}
+  TASK_FAMILY_API: ${{ vars.STAGING_TASK_FAMILY_API }}
+  TASK_FAMILY_MIGRATE: ${{ vars.STAGING_TASK_FAMILY_MIGRATE }}
+  SUBNETS: ${{ vars.STAGING_SUBNETS }}
+  SECURITY_GROUP: ${{ vars.STAGING_SECURITY_GROUP }}
+  WEB_BUCKET: ${{ vars.STAGING_WEB_BUCKET }}
+  CLOUDFRONT_ID: ${{ vars.STAGING_CLOUDFRONT_ID }}
+  STAGING_URL: ${{ vars.STAGING_URL }}
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  deploy:
+    if: vars.STAGING_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.STAGING_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.STAGING_AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: Register task definitions for this image
+        id: taskdefs
+        env:
+          IMAGE: ${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          register() {
+            aws ecs describe-task-definition --task-definition "$1" --query taskDefinition \
+            | jq --arg image "$IMAGE" '
+                .containerDefinitions |= map(.image = $image)
+                | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                      .compatibilities, .registeredAt, .registeredBy)' > "/tmp/$1.json"
+            aws ecs register-task-definition --cli-input-json "file:///tmp/$1.json" \
+              --query taskDefinition.taskDefinitionArn --output text
+          }
+          echo "migrate=$(register "$TASK_FAMILY_MIGRATE")" >> "$GITHUB_OUTPUT"
+          echo "api=$(register "$TASK_FAMILY_API")" >> "$GITHUB_OUTPUT"
+
+      - name: Run migrations
+        env:
+          TASK_DEF: ${{ steps.taskdefs.outputs.migrate }}
+        run: |
+          task=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$TASK_DEF" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" \
+            --query 'tasks[0].taskArn' --output text)
+          echo "Migration task: $task"
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task"
+          code=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
+            --query 'tasks[0].containers[0].exitCode' --output text)
+          if [ "$code" != "0" ]; then
+            aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
+              --query 'tasks[0].{stopped:stoppedReason,container:containers[0].reason}'
+            echo "::error::Migrations failed (exit $code). The service was not updated."
+            exit 1
+          fi
+
+      - name: Update the service
+        env:
+          TASK_DEF: ${{ steps.taskdefs.outputs.api }}
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
+            --task-definition "$TASK_DEF" --query service.serviceName --output text
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the web app
+        env:
+          APP_ENV: staging
+          API_URL: ${{ env.STAGING_URL }}/api
+        run: pnpm --filter @fina/app export:web
+
+      - name: Upload and invalidate
+        run: |
+          # Hashed bundles are immutable; everything else must revalidate.
+          aws s3 sync apps/app/dist "s3://$WEB_BUCKET" --delete \
+            --exclude index.html --exclude metadata.json \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp apps/app/dist/index.html "s3://$WEB_BUCKET/index.html" \
+            --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_ID" \
+            --paths "/index.html" "/" --query Invalidation.Id --output text
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -fsS "$STAGING_URL/api/health" || true)
+            echo "$body"
+            if echo "$body" | jq -e --arg c "$GITHUB_SHA" '.status == "ok" and .commit == $c' >/dev/null 2>&1; then
+              echo "Staging is serving $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Staging did not report commit $GITHUB_SHA within 5 minutes."
+          exit 1
