@@ -1,5 +1,5 @@
 # The deploy workflow reads these as GitHub environment variables; see
-# docs/runbook.md for the one-time copy.
+# infra/README.md for the one-time copy.
 
 output "aws_region" {
   value = local.region

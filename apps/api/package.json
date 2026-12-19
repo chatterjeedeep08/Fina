@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run",
-    "openapi": "tsx src/openapi.ts ../../packages/api-client/openapi.json"
+    "openapi": "tsx src/openapi.ts ../../packages/api-client/openapi.json",
+    "migrate:dev": "tsx --env-file=.env src/migrate.ts"
   },
   "devDependencies": {
     "@fina/config": "workspace:*",

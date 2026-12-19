@@ -1,0 +1,58 @@
+# Fina
+
+A personal finance app for web, iOS and Android. TypeScript monorepo: an Expo app, a Fastify API with a pg-boss worker, and Postgres with row-level security.
+
+## Local setup
+
+Needs Node 22 (see `.nvmrc`), Docker, and Corepack (ships with Node).
+
+```sh
+corepack enable && pnpm install
+docker compose up -d --wait                  # Postgres 16 + pgvector, roles fina_owner and fina_app
+cp apps/api/.env.example apps/api/.env       # PowerShell: Copy-Item
+pnpm --filter @fina/api migrate:dev          # schema, row-level security, job queue
+pnpm --filter @fina/api dev                  # API on :3000; then, in a second terminal:
+pnpm --filter @fina/app web
+```
+
+The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal when you need it. The web app opens on http://localhost:8081 and the Home tab should read "API: ok". For the iOS simulator or an Android emulator, run `pnpm --filter @fina/app ios` or `android` instead of `web`. A phone on the same Wi-Fi needs the laptop's address: `API_URL=http://192.168.x.y:3000 pnpm --filter @fina/app start`.
+
+Before opening a PR:
+
+```sh
+pnpm turbo lint typecheck test   # the db tests need the compose database running
+pnpm format:check
+```
+
+## Layout
+
+| Path                  | What                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`            | Fastify API (`/health`, `/health/ready`, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
+| `apps/app`            | Expo Router app: Home, Money, Chat, Settings tabs                                                                          |
+| `packages/domain`     | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                            |
+| `packages/contracts`  | Zod schemas shared by the API and clients, including the money JSON codec                                                  |
+| `packages/api-client` | Typed client generated from the API's OpenAPI document                                                                     |
+| `packages/db`         | Drizzle schema, migrations, `withUser()`, row-level security tests                                                         |
+| `packages/config`     | Shared ESLint and Prettier presets                                                                                         |
+| `infra`               | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)           |
+
+## Rules the code enforces
+
+- Route handlers reach the database only through `withUser(db, userId, fn)`, which sets `app.user_id` for one transaction. ESLint rejects a plain `SET app.user_id`.
+- The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
+- Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
+- Logs and Sentry never carry request bodies, query strings, or fields named like amounts, descriptions, merchants or messages.
+- Bedrock settings must name ap-south-1 and an India geography profile (`in.`); anything else stops the API at boot.
+
+## Changing the API
+
+After changing a route, regenerate the client and commit it. CI fails if it is stale.
+
+```sh
+pnpm --filter @fina/api-client generate
+```
+
+## New migration
+
+Edit `packages/db/src/schema`, then `pnpm --filter @fina/db db:generate`. Any new table with a `user_id` column needs `ENABLE` and `FORCE ROW LEVEL SECURITY` and a policy; the RLS test finds such tables on its own and fails until they have one.

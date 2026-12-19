@@ -112,7 +112,7 @@ resource "aws_ecs_task_definition" "migrate" {
 }
 
 # One-off, run by hand once after the first apply: creates the fina_owner
-# and fina_app roles with the master user. See docs/runbook.md.
+# and fina_app roles with the master user. See infra/README.md.
 resource "aws_ecs_task_definition" "bootstrap_db" {
   family                   = "${local.name}-bootstrap-db"
   requires_compatibilities = ["FARGATE"]

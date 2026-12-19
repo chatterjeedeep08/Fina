@@ -1,13 +1,18 @@
 name: Deploy staging
 
 # Every push to main goes to staging. The job needs the STAGING_* repository
-# variables that `terraform output github_variables` prints (docs/runbook.md);
+# variables that `terraform output github_variables` prints (infra/README.md);
 # until they exist it is skipped.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      bootstrap_db:
+        description: Create the fina_owner and fina_app roles first (once per new database)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +29,7 @@ env:
   SERVICE: ${{ vars.STAGING_ECS_SERVICE }}
   TASK_FAMILY_API: ${{ vars.STAGING_TASK_FAMILY_API }}
   TASK_FAMILY_MIGRATE: ${{ vars.STAGING_TASK_FAMILY_MIGRATE }}
+  TASK_FAMILY_BOOTSTRAP_DB: ${{ vars.STAGING_TASK_FAMILY_BOOTSTRAP_DB }}
   SUBNETS: ${{ vars.STAGING_SUBNETS }}
   SECURITY_GROUP: ${{ vars.STAGING_SECURITY_GROUP }}
   WEB_BUCKET: ${{ vars.STAGING_WEB_BUCKET }}
@@ -76,26 +82,40 @@ jobs:
               --query taskDefinition.taskDefinitionArn --output text
           }
           echo "migrate=$(register "$TASK_FAMILY_MIGRATE")" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.bootstrap_db }}" = "true" ]; then
+            echo "bootstrap=$(register "$TASK_FAMILY_BOOTSTRAP_DB")" >> "$GITHUB_OUTPUT"
+          fi
           echo "api=$(register "$TASK_FAMILY_API")" >> "$GITHUB_OUTPUT"
 
-      - name: Run migrations
-        env:
-          TASK_DEF: ${{ steps.taskdefs.outputs.migrate }}
+      - name: Write the one-off task runner
         run: |
-          task=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$TASK_DEF" \
+          cat > /tmp/run-once.sh <<'SH'
+          #!/usr/bin/env bash
+          # Runs a task definition once on Fargate and fails if it exits non-zero.
+          set -euo pipefail
+          task=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$1" \
             --launch-type FARGATE \
             --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" \
             --query 'tasks[0].taskArn' --output text)
-          echo "Migration task: $task"
+          echo "Task: $task"
           aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task"
           code=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
             --query 'tasks[0].containers[0].exitCode' --output text)
           if [ "$code" != "0" ]; then
             aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
               --query 'tasks[0].{stopped:stoppedReason,container:containers[0].reason}'
-            echo "::error::Migrations failed (exit $code). The service was not updated."
+            echo "::error::$2 failed (exit $code). The service was not updated."
             exit 1
           fi
+          SH
+          chmod +x /tmp/run-once.sh
+
+      - name: Create database roles
+        if: inputs.bootstrap_db
+        run: /tmp/run-once.sh "${{ steps.taskdefs.outputs.bootstrap }}" "Database bootstrap"
+
+      - name: Run migrations
+        run: /tmp/run-once.sh "${{ steps.taskdefs.outputs.migrate }}" "Migrations"
 
       - name: Update the service
         env:

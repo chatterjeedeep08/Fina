@@ -85,7 +85,7 @@ module "github_deploy" {
 }
 
 output "github_variables" {
-  description = "Copy these into the repository's Actions variables (see docs/runbook.md)."
+  description = "Copy these into the repository's Actions variables (see infra/README.md)."
   value = {
     STAGING_AWS_REGION          = module.cell.aws_region
     STAGING_DEPLOY_ROLE_ARN     = module.github_deploy.role_arn
@@ -100,8 +100,4 @@ output "github_variables" {
     STAGING_CLOUDFRONT_ID       = module.cell.cloudfront_distribution_id
     STAGING_URL                 = module.cell.web_url
   }
-}
-
-output "bootstrap_db_task_family" {
-  value = module.cell.task_family_bootstrap_db
 }
