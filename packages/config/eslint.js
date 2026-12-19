@@ -21,6 +21,7 @@ export default defineConfig(
     // A session-level SET would leak one user's id to the next request that
     // gets the same pooled connection.
     rules: {
+      /* eslint-disable no-restricted-syntax -- the selectors below match their own text */
       'no-restricted-syntax': [
         'error',
         {
@@ -32,6 +33,7 @@ export default defineConfig(
           message: 'Use withUser() from @fina/db instead of SET app.user_id.',
         },
       ],
+      /* eslint-enable no-restricted-syntax */
     },
   },
 );
