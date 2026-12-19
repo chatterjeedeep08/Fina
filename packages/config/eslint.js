@@ -16,4 +16,22 @@ export default defineConfig(
       },
     },
   },
+  {
+    // app.user_id must only be set transaction-locally, through withUser().
+    // A session-level SET would leak one user's id to the next request that
+    // gets the same pooled connection.
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/\\bSET\\s+(SESSION\\s+)?app\\.user_id/i]',
+          message: 'Use withUser() from @fina/db instead of SET app.user_id.',
+        },
+        {
+          selector: 'TemplateElement[value.raw=/\\bSET\\s+(SESSION\\s+)?app\\.user_id/i]',
+          message: 'Use withUser() from @fina/db instead of SET app.user_id.',
+        },
+      ],
+    },
+  },
 );
