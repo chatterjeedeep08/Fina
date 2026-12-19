@@ -9,9 +9,13 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@fina/config": "workspace:*"
+    "@fina/config": "workspace:*",
+    "fast-check": "5.0.1"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0"
   }
 }
