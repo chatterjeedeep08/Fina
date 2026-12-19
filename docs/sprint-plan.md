@@ -1,8 +1,8 @@
 # Fina sprint plan
 
-Two-week sprints, Monday to the second Friday. Sprint 1 starts Monday 7 December 2026. Ten sprints take Fina to both app stores in India by 23 April 2027; six more cover v1.1 (bank linking) and the EU launch.
+Two-week sprints, Monday to the second Friday. Sprint 1 starts Monday 21 December 2026, two weeks later than first planned because no code was written in the original Sprint 1 (7–18 Dec). Ten sprints take Fina to both app stores in India by 7 May 2027; six more cover v1.1 (bank linking) and the EU launch.
 
-Assumptions: one developer working with AI coding help, roughly 35–40 focused hours a week, and a slower Sprint 2 over the holidays. Each sprint ends with a working build on staging and, from Sprint 3, an internal mobile build. The architecture these sprints build is in [architecture.md](architecture.md).
+Assumptions: one developer working with AI coding help, roughly 35–40 focused hours a week, and a slower Sprint 1 over the holidays. A detailed day-by-day plan for Sprint 1 is in [sprint-1.md](sprint-1.md). Each sprint ends with a working build on staging and, from Sprint 3, an internal mobile build. The architecture these sprints build is in [architecture.md](architecture.md).
 
 ```mermaid
 gantt
@@ -10,27 +10,27 @@ gantt
     dateFormat YYYY-MM-DD
     axisFormat %d %b
     section Launch (India)
-    S1 Foundations               :s1, 2026-12-07, 12d
-    S2 Auth, onboarding, IN pack :s2, 2026-12-21, 12d
-    S3 Ledger and CSV import     :s3, 2027-01-04, 12d
-    S4 Budgets and calc engine   :s4, 2027-01-18, 12d
-    S5 Agent v1                  :s5, 2027-02-01, 12d
-    S6 Agent v2 - memory, RAG, guards :s6, 2027-02-15, 12d
-    S7 Goals, plans, nudges      :s7, 2027-03-01, 12d
-    S8 Privacy, security, closed beta :s8, 2027-03-15, 12d
-    S9 Beta fixes and polish     :s9, 2027-03-29, 12d
-    S10 Store release            :s10, 2027-04-12, 12d
+    S1 Foundations               :s1, 2026-12-21, 12d
+    S2 Auth, onboarding, IN pack :s2, 2027-01-04, 12d
+    S3 Ledger and CSV import     :s3, 2027-01-18, 12d
+    S4 Budgets and calc engine   :s4, 2027-02-01, 12d
+    S5 Agent v1                  :s5, 2027-02-15, 12d
+    S6 Agent v2 - memory, RAG, guards :s6, 2027-03-01, 12d
+    S7 Goals, plans, nudges      :s7, 2027-03-15, 12d
+    S8 Privacy, security, closed beta :s8, 2027-03-29, 12d
+    S9 Beta fixes and polish     :s9, 2027-04-12, 12d
+    S10 Store release            :s10, 2027-04-26, 12d
     section v1.1 and EU
-    S11 AA partner integration   :s11, 2027-04-26, 12d
-    S12 Connections UX and sync  :s12, 2027-05-10, 12d
-    S13 Subscriptions            :s13, 2027-05-24, 12d
-    S14 EU cell and residency    :s14, 2027-06-07, 12d
-    S15 EU pack and GDPR review  :s15, 2027-06-21, 12d
-    S16 EU beta and launch       :s16, 2027-07-05, 12d
+    S11 AA partner integration   :s11, 2027-05-10, 12d
+    S12 Connections UX and sync  :s12, 2027-05-24, 12d
+    S13 Subscriptions            :s13, 2027-06-07, 12d
+    S14 EU cell and residency    :s14, 2027-06-21, 12d
+    S15 EU pack and GDPR review  :s15, 2027-07-05, 12d
+    S16 EU beta and launch       :s16, 2027-07-19, 12d
     section Store gates
-    Apple + Google accounts      :milestone, 2026-12-18, 0d
-    Play closed test (12 testers, 14 days) :crit, 2027-03-15, 14d
-    Store submission             :milestone, 2027-04-16, 0d
+    Apple + Google accounts      :milestone, 2027-01-01, 0d
+    Play closed test (12 testers, 14 days) :crit, 2027-03-29, 14d
+    Store submission             :milestone, 2027-04-30, 0d
 ```
 
 ## Long-lead items to start in Sprint 1
@@ -46,13 +46,13 @@ These have waiting times outside our control, so they start now even though the 
 
 ## Launch track (India)
 
-### Sprint 1 — Foundations (7 Dec – 18 Dec)
+### Sprint 1 — Foundations (21 Dec – 1 Jan, reduced)
 
 Goal: an empty app that deploys end to end.
 
 - Monorepo: pnpm, Turborepo, TypeScript project references, ESLint, Prettier, Vitest.
-- `apps/api`: Fastify with health check, Zod + OpenAPI, structured logging, Sentry, config loading.
-- `packages/db`: Drizzle setup, first migration (users), local Postgres in docker compose.
+- `apps/api`: Fastify with health check, Zod + OpenAPI, structured logging, Sentry with a scrubbing `beforeSend`, config loading whose schema rejects any Bedrock inference profile ID that is not India-geography.
+- `packages/db`: Drizzle setup, `fina_owner` and `fina_app` roles, first migration (users) with a forced RLS policy, a `withUser()` transaction helper that runs `SET LOCAL app.user_id`, the RLS zero-rows test, local Postgres in docker compose.
 - `apps/app`: Expo with Expo Router, tab layout, Tamagui theme, runs on iOS simulator, Android emulator and web.
 - `packages/domain`: `Money` type in minor units with currency, formatting for `en-IN`, property tests.
 - Terraform: VPC, ECS cluster, ALB, RDS, S3, CloudFront, Secrets Manager for staging.
@@ -61,12 +61,12 @@ Goal: an empty app that deploys end to end.
 
 Done when: a merged PR shows up on staging web within 15 minutes, and the Expo app on a phone calls the staging health endpoint.
 
-### Sprint 2 — Auth, onboarding, India pack (21 Dec – 1 Jan, reduced)
+### Sprint 2 — Auth, onboarding, India pack (4 Jan – 15 Jan)
 
 Goal: a person can sign up and describe their finances.
 
 - Better Auth: email OTP, Google, Sign in with Apple; secure token storage on mobile; session refresh.
-- Consent records (terms, privacy, AI processing, analytics) captured at sign-up.
+- Consent records (terms, privacy, AI processing, analytics) captured at sign-up, with an 18+ confirmation; grievance contact shown in settings.
 - Profile: country, currency, monthly income, dependants, fixed costs, risk appetite questions.
 - Onboarding flow, 5–6 screens, resumable.
 - `packages/jurisdictions/in`: currency, locale, Apr–Mar financial year, first `RULE_PARAM` seed (80C limit, new and old regime slabs, PPF, EPF rates) with source links.
@@ -74,7 +74,7 @@ Goal: a person can sign up and describe their finances.
 
 Done when: sign-up to finished onboarding works on all three platforms and the profile is visible in the database with consent rows.
 
-### Sprint 3 — Ledger and CSV import (4 Jan – 15 Jan)
+### Sprint 3 — Ledger and CSV import (18 Jan – 29 Jan)
 
 Goal: a user's real money is in the app.
 
@@ -87,7 +87,7 @@ Goal: a user's real money is in the app.
 
 Done when: importing three months of a real statement takes under a minute and at least 85% of rows land in the right category without manual edits.
 
-### Sprint 4 — Budgets and calc engine (18 Jan – 29 Jan)
+### Sprint 4 — Budgets and calc engine (1 Feb – 12 Feb)
 
 Goal: the deterministic math the agent will depend on.
 
@@ -98,12 +98,12 @@ Goal: the deterministic math the agent will depend on.
 
 Done when: every calc function has 100% branch coverage and the dashboard renders from real imported data.
 
-### Sprint 5 — Agent v1 (1 Feb – 12 Feb)
+### Sprint 5 — Agent v1 (15 Feb – 26 Feb)
 
 Goal: a chat that answers questions about the user's own money, correctly.
 
 - Provider abstraction on the Vercel AI SDK, Bedrock as default, model IDs in config.
-- Orchestrator loop with step limit and timeouts; SSE streaming endpoint.
+- Orchestrator loop with step limit and timeouts; SSE endpoint that streams progress events and tool cards, then sends the answer text after it passes the output guard.
 - Read tools: profile, accounts, transactions, spending summary, recurring, budget, goals.
 - Calc tools wrapping the engine.
 - Chat UI: streaming text, tool-result cards (tables, small charts), suggested prompts.
@@ -112,18 +112,18 @@ Goal: a chat that answers questions about the user's own money, correctly.
 
 Done when: the 50 evals pass at 90% or better and no eval answer contains an amount absent from tool results.
 
-### Sprint 6 — Agent v2: memory, knowledge, guardrails (15 Feb – 26 Feb)
+### Sprint 6 — Agent v2: memory, knowledge, guardrails (1 Mar – 12 Mar)
 
 Goal: the agent remembers the user, cites rules, and stays inside its limits.
 
 - Long-term memory: `remember` tool, confirm card, memory settings screen (view, edit, delete), rolling conversation summary.
 - Knowledge: India corpus of about 40 curated documents (tax regimes, 80C/80D, PPF, EPF, NPS, emergency funds, debt basics, RBI fraud guidance), chunked, embedded in pgvector, `search_knowledge` tool with citations.
-- Guardrails: input scope classifier, injection checks on pasted text and transaction descriptions, product-advice output check, number grounding check, crisis response, per-user quotas.
+- Guardrails: input scope classifier, injection checks on pasted text and transaction descriptions, product-advice output check, number grounding check on every number (amounts, percentages, durations, dates), crisis response, per-user quotas.
 - Evals grow to 150 cases, including adversarial ones.
 
 Done when: advice-boundary and grounding evals pass at 98% or better, and memory facts show up in later conversations.
 
-### Sprint 7 — Goals, plans, nudges (1 Mar – 12 Mar)
+### Sprint 7 — Goals, plans, nudges (15 Mar – 26 Mar)
 
 Goal: the agent turns conversations into plans the user follows.
 
@@ -134,7 +134,7 @@ Goal: the agent turns conversations into plans the user follows.
 
 Done when: a test user can go from "I want an emergency fund" in chat to a saved plan with weekly nudges.
 
-### Sprint 8 — Privacy, security, closed beta starts (15 Mar – 26 Mar)
+### Sprint 8 — Privacy, security, closed beta starts (29 Mar – 9 Apr)
 
 Goal: safe to put in front of strangers. Closed test starts on day 1 of this sprint.
 
@@ -142,11 +142,13 @@ Goal: safe to put in front of strangers. Closed test starts on day 1 of this spr
 - Audit log, RLS policies on all user tables, rate limits, WAF rules.
 - Threat model written up; OWASP MASVS L1 and ASVS checklist pass; dependency and secret scanning in CI.
 - Privacy policy, terms, in-app AI disclosure, DPDP and GDPR notices.
+- DPDP breach-notification runbook (Data Protection Board and affected users), tested once on staging. Most DPDP Rules obligations apply from about May 2027, right after launch.
+- Check that push payloads, Sentry events and PostHog events carry no financial data.
 - Play closed test running with 12+ testers; TestFlight beta open.
 
 Done when: checklists pass, and export and deletion are verified on staging.
 
-### Sprint 9 — Beta fixes and polish (29 Mar – 9 Apr)
+### Sprint 9 — Beta fixes and polish (12 Apr – 23 Apr)
 
 Goal: fix what testers find.
 
@@ -155,16 +157,16 @@ Goal: fix what testers find.
 - Accessibility pass (screen readers, font scaling, contrast), dark mode, empty states.
 - LLM cost controls: prompt caching, cheaper model for simple turns, cost per user dashboard.
 - Production infra with Terraform, Multi-AZ RDS, alarms, on-call runbook, restore drill.
-- Apply for Play production access once the 14-day test completes (~29 Mar).
+- Apply for Play production access once the 14-day test completes (~12 Apr).
 
 Done when: crash-free sessions above 99.5% in beta and production environment ready.
 
-### Sprint 10 — Store release (12 Apr – 23 Apr)
+### Sprint 10 — Store release (26 Apr – 7 May)
 
 Goal: live in India on web, Play Store and App Store.
 
 - Store listings, screenshots, privacy labels (Apple), data safety form (Google), content rating.
-- Submit by 16 Apr to leave a week for review fixes.
+- Submit by 30 Apr to leave a week for review fixes.
 - Web app on the production domain; status page.
 - Launch checklist and a staged rollout on Play (10% → 50% → 100%).
 
@@ -174,32 +176,32 @@ Done when: the app is downloadable from both stores and the web app is public.
 
 ## v1.1 and EU track
 
-### Sprint 11 — Account Aggregator integration (26 Apr – 7 May)
+### Sprint 11 — Account Aggregator integration (10 May – 21 May)
 
 - Integrate with the chosen AA partner: consent request, fetch of bank statements, mapping into `ledger` through the import interface.
 - Consent lifecycle (renew, revoke) and data retention limits tied to the AA consent.
 
-### Sprint 12 — Connections UX and sync (10 May – 21 May)
+### Sprint 12 — Connections UX and sync (24 May – 4 Jun)
 
 - Linked accounts screen, background refresh jobs, conflict handling with CSV-imported data.
 - Agent tools updated to note data freshness.
 
-### Sprint 13 — Subscriptions (24 May – 4 Jun)
+### Sprint 13 — Subscriptions (7 Jun – 18 Jun)
 
 - Free and paid tiers decided with Deep; RevenueCat for App Store and Play billing, Razorpay for web in India.
 - Quota limits tied to plan.
 
-### Sprint 14 — EU cell and data residency (7 Jun – 18 Jun)
+### Sprint 14 — EU cell and data residency (21 Jun – 2 Jul)
 
 - Apply the Terraform module in eu-central-1; global directory service for region routing at sign-in.
 - Bedrock EU endpoint; region-aware config throughout.
 
-### Sprint 15 — First EU country pack and GDPR review (21 Jun – 2 Jul)
+### Sprint 15 — First EU country pack and GDPR review (5 Jul – 16 Jul)
 
 - One EU country first (Germany or Ireland **[A]**): currency, rules, corpus, disclaimers, translations if German.
 - DPIA, records of processing, EU representative if needed, AI Act transparency review.
 
-### Sprint 16 — EU beta and launch (5 Jul – 16 Jul)
+### Sprint 16 — EU beta and launch (19 Jul – 30 Jul)
 
 - Closed beta in the EU store listings, fixes, public launch.
 - PSD2 bank-data provider shortlisted for the following quarter.

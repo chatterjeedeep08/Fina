@@ -29,7 +29,7 @@ flowchart LR
         RDS[(RDS PostgreSQL<br/>+ pgvector)]
         S3F[(S3<br/>uploads, exports)]
         SM[Secrets Manager<br/>+ KMS]
-        BR[Amazon Bedrock<br/>Claude, India endpoint]
+        BR[Amazon Bedrock<br/>Claude, India geo profile]
         SES[SES email]
     end
 
@@ -84,7 +84,7 @@ The API and the background worker are the same image started with different comm
 | Email | Amazon SES | In-region, cheap |
 | Push | Expo Notifications (APNs, FCM) | One API for both platforms |
 
-Why AWS: Bedrock serves Claude from an India endpoint ([AWS blog](https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-expands-claude-model-availability-to-india-cross-region-inference/)), so prompts that contain a user's finances can stay in the country, and the same account later gets an EU cell in Frankfurt. ECS Fargate is used instead of App Runner because AWS has [changed App Runner's availability](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html) for new customers.
+Why AWS: Bedrock serves Claude from an India endpoint ([AWS blog](https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-expands-claude-model-availability-to-india-cross-region-inference/)), so prompts that contain a user's finances can stay in the country. AWS also offers *global* cross-region inference for Claude in India, which can route requests outside the country; Fina uses only the India geography inference profile, pins its ID in config, and refuses to start if the configured profile is not an India one, and the same account later gets an EU cell in Frankfurt. ECS Fargate is used instead of App Runner because AWS has [changed App Runner's availability](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html) for new customers.
 
 ## 3. Repository layout
 
@@ -211,7 +211,12 @@ erDiagram
     KNOWLEDGE_CHUNK { uuid id text content vector embedding text source_url date valid_from }
 ```
 
-Every user-owned table carries `user_id` and is protected by Postgres row-level security keyed on a per-request setting, as a second line of defence behind application checks. Sensitive free text (transaction descriptions, memory facts, messages) is encrypted at rest by RDS/KMS; field-level encryption is added for the few columns that would identify a person if leaked (phone, PAN if ever collected).
+Every user-owned table carries `user_id` and is protected by Postgres row-level security as a second line of defence behind application checks. RLS only works under these rules, enforced in `packages/db`:
+
+- Every request that touches user data runs inside a transaction that first calls `SET LOCAL app.user_id = '<uuid>'`. `SET LOCAL` ends with the transaction, so a pooled connection never carries one user's id into another request. Plain `SET` is banned by a lint rule.
+- The API and worker connect as `fina_app`, a role that owns no tables and does not have `BYPASSRLS`. Migrations run as `fina_owner`. Every user table also gets `ALTER TABLE … FORCE ROW LEVEL SECURITY` so the policy applies even to the owner.
+- Policies read `current_setting('app.user_id', true)`; when it is unset the comparison is null and the query returns no rows, so a forgotten `SET LOCAL` fails closed.
+- A test in CI connects as `fina_app` without setting the user id and asserts every user table returns zero rows. Sensitive free text (transaction descriptions, memory facts, messages) is encrypted at rest by RDS/KMS; field-level encryption is added for the few columns that would identify a person if leaked (phone, PAN if ever collected).
 
 `RULE_PARAM` holds every country-specific number with a validity window and a source link: India's 80C limit, new-regime tax slabs, PPF rate, EPF contribution rate. When the budget changes them, a new row is added; old plans keep the numbers they were built with.
 
@@ -247,10 +252,12 @@ sequenceDiagram
     M-->>O: draft answer
     O->>OG: product-advice check, number grounding, disclaimers
     OG-->>O: pass / rewrite / block
-    O-->>API: stream tokens + cards
-    API-->>U: SSE stream
+    O-->>API: tool cards (as produced) + checked answer
+    API-->>U: SSE: cards, then answer text
     O->>DB: store messages, tool calls, proposed memory facts
 ```
+
+Streaming and the output guard conflict: text that has already reached the user cannot be checked and withdrawn. At launch the orchestrator buffers the answer text, runs the output guard, and only then sends it. What streams while the user waits is progress: a status line per tool call ("Looking at your last three months of spending") and each tool-result card as soon as its tool returns, since cards render tool output directly and carry no generated text. Typical turns take 3–8 seconds, which the progress events cover. If latency becomes a problem, the next step is sentence-level streaming with the guard run per sentence, not ungated token streaming.
 
 ### Tools
 
@@ -280,7 +287,7 @@ Long-term memory is a table of typed facts (`MEMORY_FACT`): goals, income change
 
 - Input guard: a Haiku-class classifier tags each message as in scope (personal finance, budgeting, debt, saving, tax basics), adjacent (general economics) or out of scope. Out-of-scope messages get a short redirect. It also flags prompt-injection patterns in pasted content and in imported transaction descriptions.
 - Product-advice rule: the system prompt and the output guard block naming a specific stock, fund, scheme provider or insurance policy as something to buy. Asset classes and government schemes by type ("a PPF account", "an index fund") are allowed as education, with the country disclaimer.
-- Number grounding: every currency amount in the answer must match a value present in a tool result in the same turn, within rounding. A mismatch triggers one regeneration, then a fallback answer without the number.
+- Number grounding: every number in the answer (currency amounts, percentages, counts of months or years, dates, rates) must match a value present in a tool result or the user's own message in the same turn, within rounding. A mismatch triggers one regeneration, then a fallback answer without the number. Small integers used as ordinary words ("two options", "step 3") are exempt.
 - Crisis handling: messages showing severe distress (debt crisis, mentions of self-harm) get a fixed, reviewed response with local helplines and debt-counselling resources, not a generated plan.
 - Limits: per-user daily message and token quotas, maximum 8 tool steps per turn, per-request timeout.
 
@@ -307,10 +314,16 @@ India is the only pack at launch. Each later market adds a pack and, where data 
 
 ## 8. Security and privacy
 
-Designed for GDPR from the start, which also covers most of India's DPDP Act.
+Designed for GDPR from the start. GDPR does not cover everything India's DPDP Act asks for. The DPDP Rules were notified in November 2025 and most obligations apply 18 months later, around May 2027, a few weeks after the India launch, so Fina launches compliant rather than retrofitting. On top of the GDPR baseline:
+
+- Age gate: users confirm they are 18 or older at sign-up. Fina does not serve minors at launch, because processing a child's data needs verifiable parental consent.
+- Breach notification: a written runbook for notifying the Data Protection Board and affected users, with the contact path tested before launch.
+- Grievance contact: a named contact in the app and privacy notice who answers data requests within the period the Rules set.
+- Notice and consent in plain language, itemising what is collected and why, with withdrawal as easy as giving consent.
 
 - Consent: versioned records for terms, privacy notice, AI processing, marketing and analytics; analytics stays off until consent.
 - Rights: self-serve data export (zip of JSON and CSV, built by a worker job, link expires in 24 hours) and account deletion (soft delete, then hard delete of all user rows, S3 objects and vector chunks within 30 days; backups age out on their retention cycle).
+- Data leaving the region: Expo's push service, Sentry and PostHog run outside India. Push payloads carry only generic text and an id ("Your weekly check-in is ready"), never amounts, merchants or balances; the app fetches the details over the API. Sentry and PostHog get scrubbed events: request bodies, transaction fields and message text are stripped by a `beforeSend` filter, and PostHog receives event names and non-financial properties only.
 - Minimisation: no PAN, Aadhaar or account numbers at launch. CSV imports keep the last four digits of an account number at most.
 - LLM data handling: Bedrock does not use prompts for training; prompts and tool results are not logged in plain text outside our database; Sentry and PostHog get scrubbed events.
 - Access: least-privilege IAM roles per process, secrets in Secrets Manager, RDS in private subnets, TLS everywhere, WAF rate limits, RLS on user tables, audit log for admin and support access.
