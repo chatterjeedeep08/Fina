@@ -1,1 +1,1 @@
-export const packageName = '@fina/contracts';
+export * from './money';
