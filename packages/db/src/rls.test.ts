@@ -1,0 +1,150 @@
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createDb, type DbHandle } from './client';
+import { userSettings, users } from './schema';
+import { appUrl } from './test/env';
+import { withUser, type Tx } from './with-user';
+
+let app: DbHandle;
+
+async function createUser(tx: Tx, id: string): Promise<void> {
+  await tx.insert(users).values({
+    id,
+    email: `${id}@example.test`,
+    countryCode: 'IN',
+    dataRegion: 'in',
+  });
+  await tx.insert(userSettings).values({ userId: id, locale: 'en-IN', currency: 'INR' });
+}
+
+const userA = randomUUID();
+const userB = randomUUID();
+
+beforeAll(async () => {
+  // One connection, so every test reuses the same pooled session.
+  app = createDb(appUrl, { max: 1 });
+  await withUser(app.db, userA, (tx) => createUser(tx, userA));
+  await withUser(app.db, userB, (tx) => createUser(tx, userB));
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('connected as fina_app', () => {
+  test('the role cannot bypass row-level security', async () => {
+    const { rows } = await app.pool.query<{ rolbypassrls: boolean; rolsuper: boolean }>(
+      'select rolbypassrls, rolsuper from pg_roles where rolname = current_user',
+    );
+    expect(rows).toEqual([{ rolbypassrls: false, rolsuper: false }]);
+  });
+
+  test('with no user id set, every user-owned table returns zero rows', async () => {
+    // Discovered from the catalog, so a new table without a policy fails here.
+    const { rows: tables } = await app.pool.query<{ table_name: string }>(`
+      select distinct c.table_name
+      from information_schema.columns c
+      join information_schema.tables t
+        on t.table_schema = c.table_schema and t.table_name = c.table_name
+      where c.table_schema = 'public'
+        and t.table_type = 'BASE TABLE'
+        and (c.column_name = 'user_id' or c.table_name = 'users')
+      order by 1`);
+    expect(tables.map((t) => t.table_name)).toEqual(
+      expect.arrayContaining(['user_settings', 'users']),
+    );
+
+    for (const { table_name } of tables) {
+      const { rows } = await app.pool.query<{ count: string }>(
+        `select count(*)::text as count from public.${pg_ident(table_name)}`,
+      );
+      expect({ table_name, count: rows[0]?.count }).toEqual({ table_name, count: '0' });
+    }
+  });
+
+  test('every user-owned table has row-level security enabled and forced', async () => {
+    const { rows } = await app.pool.query<{
+      relname: string;
+      relrowsecurity: boolean;
+      relforcerowsecurity: boolean;
+    }>(`
+      select c.relname, c.relrowsecurity, c.relforcerowsecurity
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'
+        and (c.relname = 'users' or exists (
+          select 1 from pg_attribute a
+          where a.attrelid = c.oid and a.attname = 'user_id' and not a.attisdropped))`);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of rows) {
+      expect(row).toEqual({
+        relname: row.relname,
+        relrowsecurity: true,
+        relforcerowsecurity: true,
+      });
+    }
+  });
+
+  test('a user sees only their own rows', async () => {
+    const seen = await withUser(app.db, userA, (tx) => tx.select().from(userSettings));
+    expect(seen.map((r) => r.userId)).toEqual([userA]);
+  });
+
+  test("a user cannot update another user's row", async () => {
+    const updated = await withUser(app.db, userA, (tx) =>
+      tx
+        .update(userSettings)
+        .set({ locale: 'de-DE' })
+        .where(eq(userSettings.userId, userB))
+        .returning(),
+    );
+    expect(updated).toEqual([]);
+    const [b] = await withUser(app.db, userB, (tx) => tx.select().from(userSettings));
+    expect(b?.locale).toBe('en-IN');
+  });
+
+  test("a user cannot delete another user's row", async () => {
+    const deleted = await withUser(app.db, userA, (tx) =>
+      tx.delete(userSettings).where(eq(userSettings.userId, userB)).returning(),
+    );
+    expect(deleted).toEqual([]);
+  });
+
+  test('a user cannot insert a row owned by someone else', async () => {
+    const other = randomUUID();
+    await expect(
+      withUser(app.db, userA, (tx) =>
+        tx.insert(users).values({
+          id: other,
+          email: `${other}@example.test`,
+          countryCode: 'IN',
+          dataRegion: 'in',
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  test('app.user_id does not leak to the next use of a pooled connection', async () => {
+    await withUser(app.db, userA, async (tx) => {
+      const r = await tx.execute<{ v: string }>(
+        sql`select current_setting('app.user_id', true) as v`,
+      );
+      expect(r.rows[0]?.v).toBe(userA);
+    });
+    const { rows } = await app.pool.query<{ v: string | null }>(
+      "select nullif(current_setting('app.user_id', true), '') as v",
+    );
+    expect(rows[0]?.v).toBeNull();
+  });
+
+  test('withUser rejects a user id that is not a UUID', async () => {
+    await expect(
+      withUser(app.db, "x'; drop table users; --", () => Promise.resolve()),
+    ).rejects.toThrow(TypeError);
+  });
+});
+
+function pg_ident(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}

@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/.env
+**/.env.*
+.git
+infra/envs/**/.terraform
+apps/app/.expo

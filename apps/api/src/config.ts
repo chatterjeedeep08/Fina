@@ -1,0 +1,70 @@
+import { z } from 'zod';
+
+/**
+ * Bedrock must stay in India: requests go to ap-south-1 and use an India
+ * geography inference profile (ID prefix `in.`), which keeps inference in
+ * ap-south-1 / ap-south-2. A global or other-geography profile fails here,
+ * so a misconfigured deploy stops at boot instead of sending data abroad.
+ */
+const INDIA_PROFILE =
+  /^(?:arn:aws:bedrock:ap-south-1:\d{12}:(?:application-)?inference-profile\/)?in\.[a-z0-9.:-]+$/;
+
+const indiaProfileId = z
+  .string()
+  .regex(INDIA_PROFILE, 'must be an India geography inference profile (starting "in.")');
+
+/** Treats empty strings as unset, which is how ECS and .env files often pass them. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+export const configSchema = z
+  .object({
+    APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    HOST: z.string().default('0.0.0.0'),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    SENTRY_DSN: optional(z.url()),
+    APP_VERSION: z.string().default('0.0.0'),
+    GIT_COMMIT: z.string().default('dev'),
+    /** Comma-separated browser origins allowed to call the API. Local web dev only. */
+    CORS_ORIGINS: optional(
+      z
+        .string()
+        .transform((v) => v.split(',').map((o) => o.trim()))
+        .pipe(z.array(z.url())),
+    ),
+    BEDROCK_REGION: optional(z.literal('ap-south-1', 'must be ap-south-1')),
+    BEDROCK_AGENT_PROFILE_ID: optional(indiaProfileId),
+    BEDROCK_FAST_PROFILE_ID: optional(indiaProfileId),
+  })
+  .superRefine((c, ctx) => {
+    const profileSet = c.BEDROCK_AGENT_PROFILE_ID ?? c.BEDROCK_FAST_PROFILE_ID;
+    if (profileSet !== undefined && c.BEDROCK_REGION === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BEDROCK_REGION'],
+        message: 'must be set to ap-south-1 when a Bedrock profile is set',
+      });
+    }
+    if (c.APP_ENV !== 'local' && c.APP_ENV !== 'test' && c.SENTRY_DSN === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SENTRY_DSN'],
+        message: `is required in ${c.APP_ENV}`,
+      });
+    }
+  });
+
+export type Config = z.infer<typeof configSchema>;
+
+export class ConfigError extends Error {
+  override name = 'ConfigError';
+}
+
+/** Parses the environment. Throws a ConfigError naming every bad variable. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const result = configSchema.safeParse(env);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`);
+  throw new ConfigError(`Invalid environment:\n${lines.join('\n')}`);
+}

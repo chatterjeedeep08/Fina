@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+domain_name    = "example.com"
+hosted_zone_id = "Z0123456789ABCDEFGHIJ"
+sentry_dsn     = "https://<key>@o<org>.ingest.de.sentry.io/<project>"
