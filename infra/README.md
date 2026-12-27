@@ -13,7 +13,7 @@ infra/
 
 ## First-time setup
 
-Prerequisites: the AWS account with an admin IAM Identity Center user, a Route 53 hosted zone for the domain, a Sentry project in the EU region, and Terraform 1.10 or later. Sign in with `aws sso login` first.
+Prerequisites: the AWS account, a Route 53 hosted zone for the domain, a Sentry project in the EU region, and Terraform 1.10 or later. Sign in with `aws login` first (AWS CLI 2.32 or later).
 
 1. State bucket, once per account:
 
@@ -73,7 +73,15 @@ Every request log line carries `reqId`, which the API also returns as the `x-req
 
 ## Cost
 
-Staging runs at roughly $60 to $80 a month: the NAT gateway (about $35), the ALB, a db.t4g.micro instance and one Fargate task. To scale the service to zero overnight (1 AM to 8 AM IST), add Application Auto Scaling scheduled actions on the service; RDS keeps running.
+Staging costs about $68 a month left running, or about $2.20 a day (ap-south-1 list prices, December 2026): the ALB and its two public IPv4 addresses $25, one 0.5 vCPU / 1 GB Fargate task and its address $23, a db.t4g.micro with 20 GB $18, secrets and the hosted zone $2. Tax and traffic are extra. There is no NAT gateway; setting `nat_gateway = true` adds about $41.
+
+Everything in `envs/staging` is disposable, so take it down when nobody is testing:
+
+```sh
+terraform destroy    # deletes the staging database and all its data
+```
+
+To bring it back, repeat steps 2 to 4 of the first-time setup. The web bucket, CloudFront ID, subnets and security group change each time, so copy the GitHub variables again. Until then, deploys to staging fail.
 
 ## Database access
 

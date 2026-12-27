@@ -22,7 +22,7 @@ locals {
 resource "aws_secretsmanager_secret" "db_owner" {
   name                    = "${local.name}/db/owner"
   description             = "fina_owner: migrations only"
-  recovery_window_in_days = 7
+  recovery_window_in_days = var.disposable ? 0 : 7
 }
 
 resource "aws_secretsmanager_secret_version" "db_owner" {
@@ -36,7 +36,7 @@ resource "aws_secretsmanager_secret_version" "db_owner" {
 resource "aws_secretsmanager_secret" "db_app" {
   name                    = "${local.name}/db/app"
   description             = "fina_app: api and worker"
-  recovery_window_in_days = 7
+  recovery_window_in_days = var.disposable ? 0 : 7
 }
 
 resource "aws_secretsmanager_secret_version" "db_app" {
@@ -49,7 +49,7 @@ resource "aws_secretsmanager_secret_version" "db_app" {
 
 resource "aws_secretsmanager_secret" "sentry_dsn" {
   name                    = "${local.name}/sentry-dsn"
-  recovery_window_in_days = 7
+  recovery_window_in_days = var.disposable ? 0 : 7
 }
 
 resource "aws_secretsmanager_secret_version" "sentry_dsn" {

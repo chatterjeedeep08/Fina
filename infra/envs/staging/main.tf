@@ -75,11 +75,15 @@ module "cell" {
   api_hostname   = "api.staging.${var.domain_name}"
   sentry_dsn     = var.sentry_dsn
 
-  # Small and cheap: single-AZ micro database, 0.25 vCPU per container.
-  db_instance_class      = "db.t4g.micro"
-  db_multi_az            = false
-  db_deletion_protection = false
-  api_desired_count      = 1
+  # Small and cheap: single-AZ micro database, 0.25 vCPU per container, no
+  # NAT gateway. Test data only, so the whole cell can be destroyed when idle.
+  nat_gateway              = false
+  disposable               = true
+  db_backup_retention_days = 1
+  db_instance_class        = "db.t4g.micro"
+  db_multi_az              = false
+  db_deletion_protection   = false
+  api_desired_count        = 1
 }
 
 module "github_deploy" {
@@ -107,7 +111,8 @@ output "github_variables" {
     STAGING_TASK_FAMILY_API          = module.cell.task_family_api
     STAGING_TASK_FAMILY_MIGRATE      = module.cell.task_family_migrate
     STAGING_TASK_FAMILY_BOOTSTRAP_DB = module.cell.task_family_bootstrap_db
-    STAGING_SUBNETS                  = join(",", module.cell.private_subnet_ids)
+    STAGING_SUBNETS                  = join(",", module.cell.task_subnet_ids)
+    STAGING_ASSIGN_PUBLIC_IP         = module.cell.task_assign_public_ip
     STAGING_SECURITY_GROUP           = module.cell.tasks_security_group_id
     STAGING_WEB_BUCKET               = module.cell.web_bucket
     STAGING_CLOUDFRONT_ID            = module.cell.cloudfront_distribution_id

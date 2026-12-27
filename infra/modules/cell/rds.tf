@@ -33,10 +33,10 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids       = [aws_security_group.db.id]
   parameter_group_name         = aws_db_parameter_group.this.name
   publicly_accessible          = false
-  backup_retention_period      = 7
+  backup_retention_period      = var.db_backup_retention_days
   deletion_protection          = var.db_deletion_protection
-  skip_final_snapshot          = false
-  final_snapshot_identifier    = "${local.name}-final"
+  skip_final_snapshot          = var.disposable
+  final_snapshot_identifier    = var.disposable ? null : "${local.name}-final"
   auto_minor_version_upgrade   = true
   copy_tags_to_snapshot        = true
   performance_insights_enabled = false

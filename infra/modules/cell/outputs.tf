@@ -29,8 +29,12 @@ output "task_family_bootstrap_db" {
   value = aws_ecs_task_definition.bootstrap_db.family
 }
 
-output "private_subnet_ids" {
-  value = aws_subnet.private[*].id
+output "task_subnet_ids" {
+  value = local.task_subnet_ids
+}
+
+output "task_assign_public_ip" {
+  value = var.nat_gateway ? "DISABLED" : "ENABLED"
 }
 
 output "tasks_security_group_id" {

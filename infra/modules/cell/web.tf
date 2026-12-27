@@ -4,6 +4,7 @@
 
 resource "aws_s3_bucket" "web" {
   bucket_prefix = "${local.name}-web-"
+  force_destroy = var.disposable
 }
 
 resource "aws_s3_bucket_public_access_block" "web" {

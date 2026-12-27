@@ -43,6 +43,24 @@ variable "db_allocated_storage_gb" {
   default = 20
 }
 
+variable "db_backup_retention_days" {
+  description = "Automated backup retention. The AWS Free plan may reject more than 1."
+  type        = number
+  default     = 7
+}
+
+variable "nat_gateway" {
+  description = "Run tasks in private subnets behind a NAT gateway. When false, tasks get public IPs in the public subnets; inbound is still only from the ALB."
+  type        = bool
+  default     = true
+}
+
+variable "disposable" {
+  description = "Let terraform destroy remove everything: no final database snapshot, no secret recovery window, non-empty bucket and image repository deleted. Never for real user data."
+  type        = bool
+  default     = false
+}
+
 variable "db_deletion_protection" {
   type    = bool
   default = true
