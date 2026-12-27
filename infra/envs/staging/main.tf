@@ -54,6 +54,16 @@ variable "github_repository" {
   default = "chatterjeedeep08/Fina"
 }
 
+variable "github_owner_id" {
+  type    = string
+  default = "54524272"
+}
+
+variable "github_repository_id" {
+  type    = string
+  default = "1487292708"
+}
+
 module "cell" {
   source    = "../../modules/cell"
   providers = { aws = aws, aws.us_east_1 = aws.us_east_1 }
@@ -77,6 +87,8 @@ module "github_deploy" {
 
   name                        = "fina-staging"
   github_repository           = var.github_repository
+  github_owner_id             = var.github_owner_id
+  github_repository_id        = var.github_repository_id
   ecr_repository_arn          = module.cell.ecr_repository_arn
   ecs_cluster                 = module.cell.ecs_cluster
   pass_role_arns              = [module.cell.execution_role_arn, module.cell.task_role_arn]
@@ -87,17 +99,18 @@ module "github_deploy" {
 output "github_variables" {
   description = "Copy these into the repository's Actions variables (see infra/README.md)."
   value = {
-    STAGING_AWS_REGION          = module.cell.aws_region
-    STAGING_DEPLOY_ROLE_ARN     = module.github_deploy.role_arn
-    STAGING_ECR_REPOSITORY      = module.cell.ecr_repository_url
-    STAGING_ECS_CLUSTER         = module.cell.ecs_cluster
-    STAGING_ECS_SERVICE         = module.cell.ecs_service
-    STAGING_TASK_FAMILY_API     = module.cell.task_family_api
-    STAGING_TASK_FAMILY_MIGRATE = module.cell.task_family_migrate
-    STAGING_SUBNETS             = join(",", module.cell.private_subnet_ids)
-    STAGING_SECURITY_GROUP      = module.cell.tasks_security_group_id
-    STAGING_WEB_BUCKET          = module.cell.web_bucket
-    STAGING_CLOUDFRONT_ID       = module.cell.cloudfront_distribution_id
-    STAGING_URL                 = module.cell.web_url
+    STAGING_AWS_REGION               = module.cell.aws_region
+    STAGING_DEPLOY_ROLE_ARN          = module.github_deploy.role_arn
+    STAGING_ECR_REPOSITORY           = module.cell.ecr_repository_url
+    STAGING_ECS_CLUSTER              = module.cell.ecs_cluster
+    STAGING_ECS_SERVICE              = module.cell.ecs_service
+    STAGING_TASK_FAMILY_API          = module.cell.task_family_api
+    STAGING_TASK_FAMILY_MIGRATE      = module.cell.task_family_migrate
+    STAGING_TASK_FAMILY_BOOTSTRAP_DB = module.cell.task_family_bootstrap_db
+    STAGING_SUBNETS                  = join(",", module.cell.private_subnet_ids)
+    STAGING_SECURITY_GROUP           = module.cell.tasks_security_group_id
+    STAGING_WEB_BUCKET               = module.cell.web_bucket
+    STAGING_CLOUDFRONT_ID            = module.cell.cloudfront_distribution_id
+    STAGING_URL                      = module.cell.web_url
   }
 }

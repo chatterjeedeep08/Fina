@@ -21,6 +21,16 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric account ID of the repository owner: gh api repos/<owner>/<name> --jq .owner.id"
+  type        = string
+}
+
+variable "github_repository_id" {
+  description = "Numeric repository ID: gh api repos/<owner>/<name> --jq .id"
+  type        = string
+}
+
 variable "branch" {
   type    = string
   default = "main"
@@ -66,6 +76,12 @@ locals {
   oidc_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
   region   = data.aws_region.current.region
   account  = data.aws_caller_identity.current.account_id
+
+  # Repositories created after 15 July 2026 get immutable subject claims:
+  # repo:<owner>@<owner id>/<name>@<repo id>:ref:refs/heads/<branch>
+  # https://docs.github.com/en/actions/reference/security/oidc
+  repo_parts   = split("/", var.github_repository)
+  oidc_subject = "repo:${local.repo_parts[0]}@${var.github_owner_id}/${local.repo_parts[1]}@${var.github_repository_id}:ref:refs/heads/${var.branch}"
 }
 
 data "aws_iam_policy_document" "trust" {
@@ -83,7 +99,7 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.branch}"]
+      values   = [local.oidc_subject]
     }
   }
 }

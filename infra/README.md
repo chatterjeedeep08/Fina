@@ -26,7 +26,7 @@ Prerequisites: the AWS account with an admin IAM Identity Center user, a Route 5
 
    ```sh
    cd infra/envs/staging
-   terraform init -backend-config=backend.hcl
+   terraform init "-backend-config=backend.hcl"   # PowerShell needs the quotes
    terraform providers lock -platform=linux_amd64 -platform=windows_amd64 -platform=darwin_arm64
    terraform plan -out=tfplan      # paste the summary into the PR for review
    terraform apply tfplan
