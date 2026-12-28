@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { oneOf } from './types';
 import { users } from './users';
 
 const purposes = [
@@ -11,8 +12,6 @@ const purposes = [
   'marketing',
 ] as const;
 const sources = ['signup', 'settings'] as const;
-
-const oneOf = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
 /**
  * Every consent decision, one row each. Rows are only ever added: saying no

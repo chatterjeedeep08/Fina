@@ -1,4 +1,4 @@
-import type { ConsentItem, Consents } from '@fina/api-client';
+import type { ConsentItem, Consents, Profile } from '@fina/api-client';
 import { describe, expect, test } from 'vitest';
 import {
   appView,
@@ -30,24 +30,48 @@ const consents = (complete: boolean, items: ConsentItem[] = []): Consents => ({
   grievance: { name: '', email: '', responseDays: 30 },
 });
 
+const profile = (step: Profile['step']): Profile => ({
+  step,
+  countries: [],
+  answers: {
+    country: null,
+    income: null,
+    household: null,
+    fixed_costs: null,
+    debts: null,
+    risk: null,
+    tax: null,
+  },
+});
+
 describe('appView', () => {
   const idle = { data: undefined, isError: false, isFetching: false };
+  const agreed = { ...idle, data: consents(true) };
+  const done = { ...idle, data: profile('done') };
 
   test('the session comes first', () => {
-    expect(appView('signedOut', { ...idle, data: consents(true) })).toBe('signedOut');
-    expect(appView('loading', idle)).toBe('loading');
+    expect(appView('signedOut', agreed, done)).toBe('signedOut');
+    expect(appView('loading', idle, idle)).toBe('loading');
   });
 
-  test('the app opens only once consent is known to be complete', () => {
-    expect(appView('signedIn', { ...idle, isFetching: true })).toBe('loading');
-    expect(appView('signedIn', { ...idle, isError: true })).toBe('unreachable');
-    expect(appView('signedIn', { ...idle, isError: true, isFetching: true })).toBe('loading');
-    expect(appView('signedIn', { ...idle, data: consents(false) })).toBe('consent');
-    expect(appView('signedIn', { ...idle, data: consents(true) })).toBe('app');
+  test('then consent, whatever is known about the profile', () => {
+    expect(appView('signedIn', { ...idle, isFetching: true }, done)).toBe('loading');
+    expect(appView('signedIn', { ...idle, isError: true }, done)).toBe('unreachable');
+    expect(appView('signedIn', { ...idle, isError: true, isFetching: true }, done)).toBe('loading');
+    expect(appView('signedIn', { ...idle, data: consents(false) }, done)).toBe('consent');
+  });
+
+  test('then onboarding, until every step is answered', () => {
+    expect(appView('signedIn', agreed, { ...idle, isFetching: true })).toBe('loading');
+    expect(appView('signedIn', agreed, { ...idle, isError: true })).toBe('unreachable');
+    expect(appView('signedIn', agreed, { ...idle, data: profile('debts') })).toBe('onboarding');
+    expect(appView('signedIn', agreed, done)).toBe('app');
   });
 
   test('a failed refresh does not close an open app', () => {
-    expect(appView('signedIn', { ...idle, data: consents(true), isError: true })).toBe('app');
+    expect(appView('signedIn', { ...agreed, isError: true }, { ...done, isError: true })).toBe(
+      'app',
+    );
   });
 });
 

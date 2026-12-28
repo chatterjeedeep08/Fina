@@ -68,3 +68,24 @@ export async function recordConsents(client: ApiClient, body: ConsentDecisions):
   }
   return data;
 }
+
+export type Profile = paths['/profile']['get']['responses'][200]['content']['application/json'];
+export type StepAnswer = paths['/profile']['patch']['requestBody']['content']['application/json'];
+
+/** GET /profile: the signed-in user's answers so far, and the step they are on. */
+export async function getProfile(client: ApiClient): Promise<Profile> {
+  const { data, error, response } = await client.GET('/profile');
+  if (data === undefined) {
+    throw new Error(`GET /profile failed with ${String(response.status)}`, { cause: error });
+  }
+  return data;
+}
+
+/** PATCH /profile: answers one step. Returns the whole profile as it now stands. */
+export async function answerProfileStep(client: ApiClient, body: StepAnswer): Promise<Profile> {
+  const { data, error, response } = await client.PATCH('/profile', { body });
+  if (data === undefined) {
+    throw new Error(`PATCH /profile failed with ${String(response.status)}`, { cause: error });
+  }
+  return data;
+}

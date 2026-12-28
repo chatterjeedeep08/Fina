@@ -1,16 +1,32 @@
-import type { ConsentDecisions, ConsentItem, Consents } from '@fina/api-client';
+import type { ConsentDecisions, ConsentItem, Consents, Profile } from '@fina/api-client';
 import type { SessionView } from './session';
 
-export type AppView = 'loading' | 'unreachable' | 'signedOut' | 'consent' | 'app';
+export type AppView = 'loading' | 'unreachable' | 'signedOut' | 'consent' | 'onboarding' | 'app';
 
-/** Nobody gets past the consent screen until every required item is agreed to. */
+interface Loaded<T> {
+  data: T | undefined;
+  isError: boolean;
+  isFetching: boolean;
+}
+
+/**
+ * Nobody gets past the consent screen until every required item is agreed to,
+ * or past onboarding until every step is answered.
+ */
 export function appView(
   session: SessionView,
-  consents: { data: Consents | undefined; isError: boolean; isFetching: boolean },
+  consents: Loaded<Consents>,
+  profile: Loaded<Profile>,
 ): AppView {
   if (session !== 'signedIn') return session;
-  if (consents.data) return consents.data.complete ? 'app' : 'consent';
-  return consents.isError && !consents.isFetching ? 'unreachable' : 'loading';
+  if (!consents.data) return whileMissing(consents);
+  if (!consents.data.complete) return 'consent';
+  if (!profile.data) return whileMissing(profile);
+  return profile.data.step === 'done' ? 'app' : 'onboarding';
+}
+
+function whileMissing({ isError, isFetching }: Loaded<unknown>): AppView {
+  return isError && !isFetching ? 'unreachable' : 'loading';
 }
 
 /** What to ask: anything required and not agreed to, and any choice not yet made. */

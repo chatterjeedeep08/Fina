@@ -11,6 +11,7 @@ import { Screen } from '../src/Placeholder';
 import { nextSessionView, type SessionView } from '../src/session';
 import { fontSize, space, useTheme } from '../src/theme';
 import { useConsents } from '../src/use-consents';
+import { useProfile } from '../src/use-profile';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -40,7 +41,8 @@ function Pages() {
   if (sessionView !== previous) setView(sessionView);
 
   const consents = useConsents();
-  const view = appView(sessionView, consents);
+  const profile = useProfile({ enabled: consents.data?.complete === true });
+  const view = appView(sessionView, consents, profile);
 
   // Nothing fetched for one account may be shown to the next.
   useEffect(
@@ -53,6 +55,7 @@ function Pages() {
   function retry() {
     void session.refetch();
     if (userId !== undefined) void consents.refetch();
+    if (consents.data?.complete) void profile.refetch();
   }
 
   if (view === 'loading') {
@@ -80,6 +83,9 @@ function Pages() {
       </Stack.Protected>
       <Stack.Protected guard={view === 'consent'}>
         <Stack.Screen name="consent" options={{ headerShown: false, title: 'Before you start' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={view === 'onboarding'}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false, title: 'About you' }} />
       </Stack.Protected>
       <Stack.Protected guard={view === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />

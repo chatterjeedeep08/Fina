@@ -21,5 +21,10 @@ if (Platform.OS !== 'web') {
 }
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 30_000 },
+    // Offline, fail and say so. The default waits for a connection, which
+    // leaves the button spinning with no explanation.
+    mutations: { networkMode: 'always' },
+  },
 });

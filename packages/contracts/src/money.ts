@@ -10,7 +10,9 @@ const currency = z.enum(CURRENCY_CODES);
  */
 export const MoneyJson = z.codec(
   z.object({ amountMinor: z.string().regex(/^-?(0|[1-9]\d*)$/), currency }),
-  z.object({ amountMinor: z.bigint(), currency }),
+  // The API's OpenAPI document describes responses from this side. JSON has no
+  // bigint, so say what encode() produces.
+  z.object({ amountMinor: z.bigint().meta({ type: 'string' }), currency }),
   {
     decode: ({ amountMinor, currency }): Money => ({ amountMinor: BigInt(amountMinor), currency }),
     encode: ({ amountMinor, currency }) => ({ amountMinor: amountMinor.toString(), currency }),
