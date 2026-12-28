@@ -15,6 +15,9 @@ declare module 'fastify' {
     /**
      * Runs database work as the signed-in user, inside withUser(). Only on
      * routes with `preHandler: app.requireUser`.
+     *
+     * After a change, return the body from `fn` rather than calling
+     * reply.send() in it: send() answers at once, before the commit.
      */
     withUser: <T>(fn: (tx: Tx, userId: string) => Promise<T>) => Promise<T>;
   }

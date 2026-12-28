@@ -66,7 +66,7 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 ## Rules the code enforces
 
 - Route handlers reach the database only through `withUser(db, userId, fn)`, which sets `app.user_id` for one transaction. ESLint rejects a plain `SET app.user_id`.
-- Signed-in routes use `preHandler: app.requireUser` and then `req.withUser(fn)`, which is `withUser()` for the session's user.
+- Signed-in routes use `preHandler: app.requireUser` and then `req.withUser(fn)`, which is `withUser()` for the session's user. After a change, `fn` returns the response body: `reply.send()` inside it would answer before the commit.
 - Only Better Auth uses `createAuthDb()`, the pool that can read sessions and pending codes. `withUser()` sees no rows in those tables.
 - Sign-in codes last 10 minutes and 5 attempts, with 3 sends per address per 15 minutes. Sessions last 30 days from last use. Codes are printed only when `APP_ENV=local`; elsewhere, asking for one answers 503 until an email service is added.
 - The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.

@@ -122,7 +122,8 @@ export const accountRoutes: FastifyPluginAsync = (fastify) => {
           })
           .returning({ id: moneyAccounts.id });
         if (!added) throw new Error('insert returned no row');
-        return reply.code(201).send(await readAccount(tx, added.id));
+        void reply.code(201);
+        return readAccount(tx, added.id);
       }),
   );
 
@@ -213,7 +214,8 @@ export const accountRoutes: FastifyPluginAsync = (fastify) => {
           .where(eq(moneyAccounts.id, req.params.id))
           .returning({ id: moneyAccounts.id });
         if (deleted.length === 0) return reply.code(404).send(accountNotFound);
-        return reply.code(204).send(null);
+        void reply.code(204);
+        return null;
       }),
   );
   return Promise.resolve();

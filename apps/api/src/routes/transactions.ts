@@ -190,7 +190,8 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           .values({ userId, ...rest, amountMinor: amount.amountMinor })
           .returning();
         if (!added) throw new Error('insert returned no row');
-        return reply.code(201).send(toBody({ transaction: added, currency: amount.currency }));
+        void reply.code(201);
+        return toBody({ transaction: added, currency: amount.currency });
       }),
   );
 
@@ -275,7 +276,8 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           .where(eq(transactions.id, req.params.id))
           .returning({ id: transactions.id });
         if (deleted.length === 0) return reply.code(404).send(notFound);
-        return reply.code(204).send(null);
+        void reply.code(204);
+        return null;
       }),
   );
   return Promise.resolve();
