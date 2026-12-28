@@ -19,6 +19,10 @@ The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal wh
 
 After pulling changes, run `pnpm install` and `pnpm --filter @fina/api migrate:dev` again.
 
+## Branches
+
+There are two lasting branches, `main` and `testing`. Work happens on a short-lived branch, and its PR targets `testing`; delete the branch once it is merged. After the test round at the end of every second sprint, a PR takes `testing` into `main`. Merge that one with a merge commit, not a squash, so the two branches keep the same history, and do not delete `testing`.
+
 Before opening a PR:
 
 ```sh
