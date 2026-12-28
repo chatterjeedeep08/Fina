@@ -33,6 +33,12 @@ export const configSchema = z
         .transform((v) => v.split(',').map((o) => o.trim()))
         .pipe(z.array(z.url())),
     ),
+    /** Signs session cookies and keys the hashes of sign-in codes. */
+    AUTH_SECRET: optional(z.string().min(32)),
+    /** Where clients reach the API, e.g. https://app.example/api. No trailing slash. */
+    API_PUBLIC_URL: optional(z.url().regex(/[^/]$/, 'must not end with a slash')),
+    /** Which regional cell this is. New users are recorded as belonging to it. */
+    DATA_REGION: z.enum(['in', 'eu']).default('in'),
     BEDROCK_REGION: optional(z.literal('ap-south-1', 'must be ap-south-1')),
     BEDROCK_AGENT_PROFILE_ID: optional(indiaProfileId),
     BEDROCK_FAST_PROFILE_ID: optional(indiaProfileId),
@@ -67,4 +73,44 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (result.success) return result.data;
   const lines = result.error.issues.map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`);
   throw new ConfigError(`Invalid environment:\n${lines.join('\n')}`);
+}
+
+/** Not a secret: it only protects a developer's own local database. */
+const LOCAL_AUTH_SECRET = 'fina-local-development-only-secret';
+
+export interface AuthConfig {
+  secret: string;
+  publicUrl: string;
+  trustedOrigins: string[];
+}
+
+/**
+ * Sign-in settings for the API process. Local development and tests get
+ * defaults; anywhere else a missing value throws, so a deploy without its own
+ * secret stops at boot. The worker never calls this and needs neither value.
+ */
+export function authConfig(config: Config): AuthConfig {
+  const local = config.APP_ENV === 'local' || config.APP_ENV === 'test';
+  const secret = config.AUTH_SECRET ?? (local ? LOCAL_AUTH_SECRET : undefined);
+  const publicUrl =
+    config.API_PUBLIC_URL ?? (local ? `http://localhost:${String(config.PORT)}` : undefined);
+  if (secret === undefined || publicUrl === undefined) {
+    const missing = [
+      ...(secret === undefined ? ['AUTH_SECRET'] : []),
+      ...(publicUrl === undefined ? ['API_PUBLIC_URL'] : []),
+    ];
+    throw new ConfigError(
+      `Invalid environment:\n${missing.map((m) => `  ${m}: is required in ${config.APP_ENV}`).join('\n')}`,
+    );
+  }
+  return {
+    secret,
+    publicUrl,
+    trustedOrigins: [
+      ...(config.CORS_ORIGINS ?? []),
+      // The mobile app's URL scheme, and Expo Go's during development.
+      'fina://',
+      ...(local ? ['exp://'] : []),
+    ],
+  };
 }

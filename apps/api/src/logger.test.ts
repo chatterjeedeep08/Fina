@@ -61,6 +61,18 @@ describe('log redaction', () => {
     });
   });
 
+  test('drops query parameters from database errors', () => {
+    const { log, lines } = capture();
+    const err = Object.assign(new Error('Failed query: select 1\nparams: a@example.test'), {
+      query: 'select 1',
+      params: ['a@example.test'],
+      cause: Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }),
+    });
+    log.error({ err }, 'failed');
+    expect(JSON.stringify(lines[0])).not.toContain('a@example.test');
+    expect(lines[0]).toMatchObject({ err: { query: 'select 1', code: 'ECONNREFUSED' } });
+  });
+
   test('passes class instances through for serializers', () => {
     class Req {
       method = 'GET';

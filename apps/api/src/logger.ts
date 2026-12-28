@@ -1,4 +1,4 @@
-import type { LoggerOptions } from 'pino';
+import { stdSerializers, type LoggerOptions } from 'pino';
 
 export const REDACTED = '[redacted]';
 
@@ -39,10 +39,30 @@ export function scrub(value: unknown, depth = 0): unknown {
   return out;
 }
 
+/**
+ * What logs keep of an error. Drizzle puts a failed query's parameters
+ * (emails, tokens, amounts) in the message, so those errors are reduced to
+ * the query text and the driver's error code.
+ */
+export function safeError(err: Error): Record<string, unknown> {
+  if ('query' in err && 'params' in err) {
+    const { cause } = err;
+    return {
+      type: err.name,
+      query: err.query,
+      ...(cause instanceof Error && 'code' in cause && { code: cause.code }),
+    };
+  }
+  return stdSerializers.err(err);
+}
+
 export function loggerOptions(level: string): LoggerOptions {
   return {
     level,
     redact: { paths: REDACT_PATHS, censor: REDACTED },
+    serializers: {
+      err: (err: unknown) => (err instanceof Error ? safeError(err) : err),
+    },
     formatters: {
       // Runs on the merged log object before it is written; `msg` is added
       // after this, so log messages themselves are kept.

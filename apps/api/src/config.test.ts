@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ConfigError, loadConfig } from './config';
+import { authConfig, ConfigError, loadConfig } from './config';
 
 const base = { APP_ENV: 'local', DATABASE_URL: 'postgres://u:p@localhost:5432/fina' };
 
@@ -49,6 +49,39 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, SENTRY_DSN: '', BEDROCK_REGION: '' }).BEDROCK_REGION).toBe(
       undefined,
     );
+  });
+
+  describe('sign-in settings', () => {
+    const staging = {
+      ...base,
+      APP_ENV: 'staging',
+      SENTRY_DSN: 'https://k@o1.ingest.de.sentry.io/1',
+    };
+
+    test('local development needs nothing set', () => {
+      const auth = authConfig(loadConfig({ ...base, CORS_ORIGINS: 'http://localhost:8081' }));
+      expect(auth.publicUrl).toBe('http://localhost:3000');
+      expect(auth.trustedOrigins).toEqual(['http://localhost:8081', 'fina://', 'exp://']);
+    });
+
+    test('anywhere else, a missing secret or URL stops the API', () => {
+      expect(() => authConfig(loadConfig(staging))).toThrow(/AUTH_SECRET[^]*API_PUBLIC_URL/);
+      const auth = authConfig(
+        loadConfig({
+          ...staging,
+          AUTH_SECRET: 'x'.repeat(32),
+          API_PUBLIC_URL: 'https://app.example/api',
+        }),
+      );
+      expect(auth.trustedOrigins).toEqual(['fina://']);
+    });
+
+    test('rejects a short secret and a trailing slash', () => {
+      expect(() => loadConfig({ ...staging, AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+      expect(() => loadConfig({ ...staging, API_PUBLIC_URL: 'https://a.example/' })).toThrow(
+        /API_PUBLIC_URL/,
+      );
+    });
   });
 
   describe('Bedrock', () => {
