@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { cleanCode, googleReturnText, looksLikeEmail, signInErrorText } from './sign-in';
+import {
+  cleanCode,
+  closesCode,
+  googleReturnText,
+  looksLikeEmail,
+  signInErrorText,
+} from './sign-in';
 
 test('looksLikeEmail catches typos without being strict', () => {
   expect(looksLikeEmail(' a.b+c@example.co.in ')).toBe(true);
@@ -22,6 +28,13 @@ test('signInErrorText says what to do next', () => {
   );
   expect(signInErrorText({ status: 0 })).toMatch(/Cannot reach/);
   expect(signInErrorText({ status: 500 })).toMatch(/went wrong/);
+});
+
+test('the fifth wrong try closes a code, other failures do not', () => {
+  expect(closesCode({ code: 'INVALID_OTP' }, 4)).toBe(false);
+  expect(closesCode({ code: 'INVALID_OTP' }, 5)).toBe(true);
+  expect(closesCode({ code: 'TOO_MANY_ATTEMPTS' }, 1)).toBe(true);
+  expect(closesCode({}, 5)).toBe(false);
 });
 
 test('googleReturnText explains a failed trip to Google', () => {

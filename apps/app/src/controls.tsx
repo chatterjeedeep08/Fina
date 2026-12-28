@@ -44,7 +44,13 @@ export function Button({
   const { colors } = useTheme();
   const off = busy || disabled === true;
   const tint = danger ? colors.negative : colors.tint;
-  const color = logo ? colors.text : quiet ? tint : colors.onTint;
+  const color = logo
+    ? colors.text
+    : quiet
+      ? disabled === true
+        ? colors.textMuted
+        : tint
+      : colors.onTint;
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,7 +85,9 @@ interface FieldProps extends TextInputProps {
 
 export function Field({ label, hint, prefix, onFocus, onBlur, ...input }: FieldProps) {
   const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
+  const locked = input.editable === false;
+  const focused = hasFocus && !locked;
   return (
     <>
       <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
@@ -89,6 +97,7 @@ export function Field({ label, hint, prefix, onFocus, onBlur, ...input }: FieldP
           styles.inputBox,
           { borderColor: focused ? colors.tint : colors.border },
           focused && { outlineColor: colors.tint, outlineWidth: 1, outlineStyle: 'solid' },
+          locked && { backgroundColor: colors.surface, opacity: 0.6 },
         ]}
       >
         {prefix !== undefined && (
@@ -99,11 +108,11 @@ export function Field({ label, hint, prefix, onFocus, onBlur, ...input }: FieldP
           accessibilityHint={hint}
           placeholderTextColor={colors.textMuted}
           onFocus={(event) => {
-            setFocused(true);
+            setHasFocus(true);
             onFocus?.(event);
           }}
           onBlur={(event) => {
-            setFocused(false);
+            setHasFocus(false);
             onBlur?.(event);
           }}
           {...input}

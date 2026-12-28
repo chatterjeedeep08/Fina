@@ -1,3 +1,5 @@
+import { CODE_ATTEMPTS } from '@fina/contracts';
+
 /** What a failed sign-in request carries, from Better Auth or our own routes. */
 export interface SignInError {
   status?: number;
@@ -15,6 +17,23 @@ export function cleanCode(value: string): string {
   return value.replace(/\D/g, '').slice(0, 6);
 }
 
+/** Rounded up, so nobody is told to come back too early. */
+export function inMinutes(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
+/**
+ * Whether a failed try used up the code. The API answers the last allowed try
+ * with INVALID_OTP like the others, so the screen counts them.
+ */
+export function closesCode(error: SignInError, wrongTries: number): boolean {
+  return (
+    error.code === 'TOO_MANY_ATTEMPTS' ||
+    (error.code === 'INVALID_OTP' && wrongTries >= CODE_ATTEMPTS)
+  );
+}
+
 export function signInErrorText(error: SignInError): string {
   switch (error.code) {
     case 'INVALID_OTP':
@@ -22,11 +41,9 @@ export function signInErrorText(error: SignInError): string {
     case 'OTP_EXPIRED':
       return 'That code has expired. Send a new one.';
     case 'TOO_MANY_ATTEMPTS':
-      return 'Too many wrong codes. Send a new one.';
-    case 'TOO_MANY_CODES': {
-      const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 900) / 60));
-      return `Too many codes sent to this address. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}.`;
-    }
+      return 'Too many wrong tries. That code no longer works, so you need a new one.';
+    case 'TOO_MANY_CODES':
+      return `Too many codes sent to this address. Try again in ${inMinutes(error.retryAfterSeconds ?? 900)}.`;
     case 'EMAIL_UNAVAILABLE':
       return 'We cannot send codes right now. Try again later.';
     case 'GOOGLE_UNAVAILABLE':

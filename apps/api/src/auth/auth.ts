@@ -1,3 +1,4 @@
+import { CODE_ATTEMPTS } from '@fina/contracts';
 import { schema, type Database } from '@fina/db';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -9,7 +10,6 @@ import type { SendCode } from './send-code';
 
 export const CODE_LENGTH = 6;
 export const CODE_MINUTES = 10;
-export const CODE_ATTEMPTS = 5;
 export const SESSION_DAYS = 30;
 
 const DAY = 60 * 60 * 24;

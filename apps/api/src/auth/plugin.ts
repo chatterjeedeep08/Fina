@@ -1,3 +1,4 @@
+import type { SendCodeResult } from '@fina/contracts';
 import { withUser, type Tx } from '@fina/db';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -43,7 +44,14 @@ export function registerAuth(fastify: FastifyInstance, opts: AuthOptions): void 
   const auth = createAuth(opts, app.log);
   const hidden = { hide: true } as const;
 
-  async function forward(req: FastifyRequest, reply: FastifyReply, path: string, body?: unknown) {
+  /** `extra` is added to the JSON answer when Better Auth accepts the request. */
+  async function forward(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    path: string,
+    body?: unknown,
+    extra?: object,
+  ) {
     const headers = fromNodeHeaders(req.headers);
     headers.delete('content-length');
     // Native apps have no Origin header, so @better-auth/expo's client sends
@@ -64,7 +72,10 @@ export function registerAuth(fastify: FastifyInstance, opts: AuthOptions): void 
     });
     const cookies = res.headers.getSetCookie();
     if (cookies.length > 0) void reply.header('set-cookie', cookies);
-    return reply.code(res.status).send(await res.text());
+    const text = await res.text();
+    const answer =
+      extra && res.ok ? JSON.stringify({ ...(JSON.parse(text) as object), ...extra }) : text;
+    return reply.code(res.status).send(answer);
   }
 
   app.post(
@@ -76,18 +87,20 @@ export function registerAuth(fastify: FastifyInstance, opts: AuthOptions): void 
           .code(503)
           .send({ code: 'EMAIL_UNAVAILABLE', message: 'Sign-in codes cannot be sent right now' });
       }
-      const wait = await takeSend(
+      const { allowed, wait } = await takeSend(
         opts.authDb,
         keyedHash(opts.secret, 'send-limit', req.body.email),
       );
-      if (wait !== undefined) {
+      if (!allowed) {
         return reply.code(429).header('retry-after', wait).send({
           code: 'TOO_MANY_CODES',
           message: 'Too many codes requested for this address',
           retryAfterSeconds: wait,
         });
       }
-      return forward(req, reply, '/email-otp/send-verification-otp', req.body);
+      const last: Partial<SendCodeResult> | undefined =
+        wait === undefined ? undefined : { nextSendInSeconds: wait };
+      return forward(req, reply, '/email-otp/send-verification-otp', req.body, last);
     },
   );
 
