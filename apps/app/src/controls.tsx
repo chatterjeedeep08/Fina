@@ -5,7 +5,7 @@ import {
   groupAmount,
   type CurrencyCode,
 } from '@fina/domain';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -24,14 +24,23 @@ interface ButtonProps {
   onPress: () => void;
   /** A text-only button for the less important action. */
   quiet?: boolean;
+  /** A bordered button in the page's own colours, with a logo before the label. */
+  logo?: ReactNode;
   busy?: boolean;
   disabled?: boolean;
 }
 
-export function Button({ label, onPress, quiet = false, busy = false, disabled }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  quiet = false,
+  logo,
+  busy = false,
+  disabled,
+}: ButtonProps) {
   const { colors } = useTheme();
   const off = busy || disabled === true;
-  const color = quiet ? colors.tint : colors.onTint;
+  const color = logo ? colors.text : quiet ? colors.tint : colors.onTint;
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,14 +50,19 @@ export function Button({ label, onPress, quiet = false, busy = false, disabled }
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        !quiet && { backgroundColor: colors.tint },
+        logo
+          ? { borderWidth: 1, borderColor: colors.border }
+          : !quiet && { backgroundColor: colors.tint },
         { opacity: pressed || off ? 0.6 : 1 },
       ]}
     >
       {busy ? (
         <ActivityIndicator color={color} />
       ) : (
-        <Text style={[styles.buttonText, { color }]}>{label}</Text>
+        <View style={styles.buttonRow}>
+          {logo}
+          <Text style={[styles.buttonText, { color }]}>{label}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -251,6 +265,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     alignSelf: 'stretch',
   },
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   buttonText: { fontSize: fontSize.md, fontWeight: '600' },
   checkbox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, alignSelf: 'stretch' },
   box: {

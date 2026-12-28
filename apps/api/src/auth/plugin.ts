@@ -29,6 +29,8 @@ const signInBody = z.object({
   otp: z.string().regex(new RegExp(`^\\d{${String(CODE_LENGTH)}}$`)),
 });
 
+const socialBody = z.object({ provider: z.literal('google') });
+
 /**
  * Mounts sign-in under /auth and adds app.requireUser.
  *
@@ -91,6 +93,30 @@ export function registerAuth(fastify: FastifyInstance, opts: AuthOptions): void 
 
   app.post('/auth/sign-in/email-otp', { schema: { ...hidden, body: signInBody } }, (req, reply) =>
     forward(req, reply, '/sign-in/email-otp', req.body),
+  );
+
+  // Answers with Google's address for the browser to open. Where the person
+  // lands afterwards is fixed here, never taken from the request.
+  app.post(
+    '/auth/sign-in/social',
+    { schema: { ...hidden, body: socialBody } },
+    async (req, reply) => {
+      if (!opts.google) {
+        return reply
+          .code(503)
+          .send({ code: 'GOOGLE_UNAVAILABLE', message: 'Google sign-in is not set up' });
+      }
+      return forward(req, reply, '/sign-in/social', {
+        provider: req.body.provider,
+        callbackURL: `${opts.webUrl}/`,
+        errorCallbackURL: `${opts.webUrl}/sign-in`,
+      });
+    },
+  );
+
+  // Google sends the browser back here with a one-time code.
+  app.get('/auth/callback/google', { schema: hidden }, (req, reply) =>
+    forward(req, reply, `/callback/google${new URL(req.url, opts.publicUrl).search}`),
   );
 
   app.get('/auth/get-session', { schema: hidden }, (req, reply) =>

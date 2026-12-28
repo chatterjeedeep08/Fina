@@ -37,6 +37,14 @@ export const configSchema = z
     AUTH_SECRET: optional(z.string().min(32)),
     /** Where clients reach the API, e.g. https://app.example/api. No trailing slash. */
     API_PUBLIC_URL: optional(z.url().regex(/[^/]$/, 'must not end with a slash')),
+    /** The Google "Web application" OAuth client. Set both, or neither to leave Google sign-in off. */
+    GOOGLE_CLIENT_ID: optional(
+      z
+        .string()
+        .trim()
+        .regex(/^[\w-]+\.apps\.googleusercontent\.com$/, 'must end in .apps.googleusercontent.com'),
+    ),
+    GOOGLE_CLIENT_SECRET: optional(z.string().trim().min(1)),
     /** Which regional cell this is. New users are recorded as belonging to it. */
     DATA_REGION: z.enum(['in', 'eu']).default('in'),
     BEDROCK_REGION: optional(z.literal('ap-south-1', 'must be ap-south-1')),
@@ -50,6 +58,13 @@ export const configSchema = z
         code: 'custom',
         path: ['BEDROCK_REGION'],
         message: 'must be set to ap-south-1 when a Bedrock profile is set',
+      });
+    }
+    if ((c.GOOGLE_CLIENT_ID === undefined) !== (c.GOOGLE_CLIENT_SECRET === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [c.GOOGLE_CLIENT_ID === undefined ? 'GOOGLE_CLIENT_ID' : 'GOOGLE_CLIENT_SECRET'],
+        message: 'is missing: Google sign-in needs both the client ID and the secret',
       });
     }
     if (c.APP_ENV !== 'local' && c.APP_ENV !== 'test' && c.SENTRY_DSN === undefined) {
@@ -82,6 +97,9 @@ export interface AuthConfig {
   secret: string;
   publicUrl: string;
   trustedOrigins: string[];
+  /** Where the web app is served. Google sign-in returns there. No trailing slash. */
+  webUrl: string;
+  google?: { clientId: string; clientSecret: string };
 }
 
 /**
@@ -112,5 +130,13 @@ export function authConfig(config: Config): AuthConfig {
       'fina://',
       ...(local ? ['exp://'] : []),
     ],
+    // Deployed, the web app and the API share an origin. Locally Expo serves it.
+    webUrl: local
+      ? (config.CORS_ORIGINS?.[0] ?? 'http://localhost:8081').replace(/\/$/, '')
+      : new URL(publicUrl).origin,
+    ...(config.GOOGLE_CLIENT_ID !== undefined &&
+      config.GOOGLE_CLIENT_SECRET !== undefined && {
+        google: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET },
+      }),
   };
 }

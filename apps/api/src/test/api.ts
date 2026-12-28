@@ -37,6 +37,7 @@ export async function startTestApi(): Promise<TestApi> {
       secret: 'test-secret-test-secret-test-secret',
       publicUrl: 'http://localhost:3000',
       trustedOrigins: [],
+      webUrl: 'http://localhost:8081',
       dataRegion: 'in',
       sendCode: (message) => {
         code = message.code;

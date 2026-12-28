@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cleanCode, looksLikeEmail, signInErrorText } from './sign-in';
+import { cleanCode, googleReturnText, looksLikeEmail, signInErrorText } from './sign-in';
 
 test('looksLikeEmail catches typos without being strict', () => {
   expect(looksLikeEmail(' a.b+c@example.co.in ')).toBe(true);
@@ -22,4 +22,12 @@ test('signInErrorText says what to do next', () => {
   );
   expect(signInErrorText({ status: 0 })).toMatch(/Cannot reach/);
   expect(signInErrorText({ status: 500 })).toMatch(/went wrong/);
+});
+
+test('googleReturnText explains a failed trip to Google', () => {
+  expect(googleReturnText(undefined)).toBeNull();
+  expect(googleReturnText('access_denied')).toMatch(/cancelled/);
+  expect(googleReturnText('email_not_vouched')).toMatch(/code by email/);
+  expect(googleReturnText('state_mismatch')).toMatch(/too long/);
+  expect(googleReturnText('anything_else')).toMatch(/did not work/);
 });

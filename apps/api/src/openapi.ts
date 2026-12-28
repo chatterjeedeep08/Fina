@@ -22,6 +22,7 @@ const app = await buildApp({
     secret: 'openapi-document-generation-only',
     publicUrl: 'http://localhost:3000',
     trustedOrigins: [],
+    webUrl: 'http://localhost:8081',
     dataRegion: 'in',
   },
   logLevel: 'silent',
