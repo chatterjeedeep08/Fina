@@ -24,6 +24,10 @@ export interface AuthOptions {
   publicUrl: string;
   /** Origins besides publicUrl's own that may call the sign-in routes. */
   trustedOrigins: string[];
+  /** Where the web app is served, no trailing slash. Google sign-in returns there. */
+  webUrl: string;
+  /** Without these, Google sign-in answers 503. */
+  google?: { clientId: string; clientSecret: string };
   /** Which regional cell new users belong to, e.g. in. */
   dataRegion: string;
   /** Delivers a code. Without one, asking for a code answers 503. */
@@ -33,6 +37,21 @@ export interface AuthOptions {
 /** A keyed hash, so a leaked row cannot be matched to an email or a code. */
 export function keyedHash(secret: string, purpose: string, value: string): string {
   return createHmac('sha256', secret).update(`${purpose}:${value}`).digest('base64url');
+}
+
+/**
+ * Whether Google vouches that this person holds the address today. Google
+ * does for Gmail and Workspace addresses. A Google account can also be opened
+ * with any other address; that was checked once, and the address may have
+ * passed to someone else since. Fina treats an address as the account, so
+ * those people use an email code instead.
+ * https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+ */
+export function googleVouchesFor(profile: Record<string, unknown> | undefined): boolean {
+  if (profile?.email_verified !== true || typeof profile.email !== 'string') return false;
+  return (
+    /@gmail\.com$/i.test(profile.email) || (typeof profile.hd === 'string' && profile.hd !== '')
+  );
 }
 
 export function createAuth(opts: AuthOptions, log: FastifyBaseLogger) {
@@ -63,7 +82,49 @@ export function createAuth(opts: AuthOptions, log: FastifyBaseLogger) {
           defaultValue: opts.dataRegion,
         },
       },
+      // Runs before Google creates an account or joins an existing one. Later
+      // sign-ins go by Google's account ID, not the address.
+      validateUserInfo: ({ source }) => {
+        if (source.oauth?.providerId !== 'google' || source.action === 'sign-in') return;
+        if (!googleVouchesFor(source.oauth.profile)) return { error: 'email_not_vouched' };
+      },
     },
+    ...(opts.google && {
+      socialProviders: {
+        google: {
+          ...opts.google,
+          // Fina does not use the person's name or photo: do not ask for
+          // them, and do not keep them if Google sends them anyway.
+          mapProfileToUser: () => ({ name: '', image: undefined }),
+          disableDefaultScope: true,
+          scope: ['openid', 'email'],
+          includeGrantedScopes: false,
+          // Always ask which account, so signing out on a shared computer
+          // does not leave the next person one click from getting in.
+          prompt: 'select_account' as const,
+        },
+      },
+    }),
+    // Fina calls no Google API, so Google's tokens are dropped, not stored.
+    account: { updateAccountOnSignIn: false },
+    databaseHooks: {
+      account: {
+        create: {
+          before: (account) =>
+            Promise.resolve({
+              data: {
+                ...account,
+                accessToken: null,
+                refreshToken: null,
+                idToken: null,
+                accessTokenExpiresAt: null,
+                refreshTokenExpiresAt: null,
+              },
+            }),
+        },
+      },
+    },
+    onAPIError: { errorURL: `${opts.webUrl}/sign-in` },
     session: {
       // Sliding: a session used at least once every 30 days never ends, and
       // the expiry moves at most once a day.

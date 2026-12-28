@@ -25,6 +25,7 @@ const authOptions = (): AuthOptions => ({
   secret: SECRET,
   publicUrl: 'http://localhost:3000',
   trustedOrigins: [WEB, 'fina://'],
+  webUrl: WEB,
   dataRegion: 'in',
   sendCode: (message) => {
     sent.push(message);

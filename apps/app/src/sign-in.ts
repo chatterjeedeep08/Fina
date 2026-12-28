@@ -29,8 +29,27 @@ export function signInErrorText(error: SignInError): string {
     }
     case 'EMAIL_UNAVAILABLE':
       return 'We cannot send codes right now. Try again later.';
+    case 'GOOGLE_UNAVAILABLE':
+      return 'Google sign-in is not available right now. Use your email instead.';
   }
   if (error.status === 400) return 'Check the email address and try again.';
   if (!error.status) return 'Cannot reach Fina. Check your connection and try again.';
   return 'Something went wrong. Try again.';
+}
+
+/** For the ?error= the API adds when a trip to Google ends without a sign-in. */
+export function googleReturnText(error: string | undefined): string | null {
+  switch (error) {
+    case undefined:
+      return null;
+    case 'access_denied':
+      return 'Google sign-in was cancelled. Try again, or use your email.';
+    case 'email_not_vouched':
+    case 'account_not_linked':
+      return 'Google cannot confirm that this email address is still yours. Enter it here to get a code by email instead.';
+    case 'state_mismatch':
+      return 'That Google sign-in took too long or was already used. Try again.';
+    default:
+      return 'Google sign-in did not work. Try again, or use your email.';
+  }
 }

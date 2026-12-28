@@ -8,6 +8,7 @@ statement: I have read the Privacy notice and agree to Fina using my data as it 
 ## What we collect and why
 
 - Your email address, to create your account and sign you in.
+- If you choose Google sign-in, the email address and account ID Google gives us. We do not ask Google for your name, photo or contacts. Google knows that you signed in to Fina.
 - The type of device or browser you sign in with, to keep your sessions secure.
 - Your choices on this screen, with the date and the version of the text you saw, as a record of your consent.
 - The financial details you enter, such as income, costs, debts, savings and goals, to build and update your plan.

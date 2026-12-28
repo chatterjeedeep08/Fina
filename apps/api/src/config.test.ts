@@ -62,6 +62,8 @@ describe('loadConfig', () => {
       const auth = authConfig(loadConfig({ ...base, CORS_ORIGINS: 'http://localhost:8081' }));
       expect(auth.publicUrl).toBe('http://localhost:3000');
       expect(auth.trustedOrigins).toEqual(['http://localhost:8081', 'fina://', 'exp://']);
+      expect(auth.webUrl).toBe('http://localhost:8081');
+      expect(auth.google).toBeUndefined();
     });
 
     test('anywhere else, a missing secret or URL stops the API', () => {
@@ -74,6 +76,23 @@ describe('loadConfig', () => {
         }),
       );
       expect(auth.trustedOrigins).toEqual(['fina://']);
+      expect(auth.webUrl).toBe('https://app.example');
+    });
+
+    test('Google sign-in needs both values, in the right places', () => {
+      const id = '123-abc.apps.googleusercontent.com';
+      const google = { GOOGLE_CLIENT_ID: ` ${id} `, GOOGLE_CLIENT_SECRET: 'GOCSPX-x' };
+      expect(authConfig(loadConfig({ ...base, ...google })).google).toEqual({
+        clientId: id,
+        clientSecret: 'GOCSPX-x',
+      });
+      expect(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: id })).toThrow(/GOOGLE_CLIENT_SECRET/);
+      expect(() => loadConfig({ ...base, GOOGLE_CLIENT_SECRET: 'GOCSPX-x' })).toThrow(
+        /GOOGLE_CLIENT_ID/,
+      );
+      expect(() =>
+        loadConfig({ ...base, GOOGLE_CLIENT_ID: 'GOCSPX-x', GOOGLE_CLIENT_SECRET: id }),
+      ).toThrow(/GOOGLE_CLIENT_ID: must end in/);
     });
 
     test('rejects a short secret and a trailing slash', () => {

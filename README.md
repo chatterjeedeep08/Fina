@@ -26,6 +26,15 @@ pnpm turbo lint typecheck test   # the db and api tests need the compose databas
 pnpm format:check
 ```
 
+## Google sign-in
+
+"Continue with Google" works on web once `apps/api/.env` has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google "Web application" client whose redirect address is `http://localhost:3000/auth/callback/google`. Restart the API after changing them. Without them the button says Google sign-in is not available.
+
+- Google and an email code reach the same account when the address is the same.
+- Only Gmail and Google Workspace addresses are accepted. For any other address Google cannot say who holds it today, so those people use an email code.
+- Fina asks Google for the email address only, and does not store Google's tokens.
+- The button is hidden on iOS and Android, which need Google clients of their own.
+
 ## Layout
 
 | Path                     | What                                                                                                                                                                 |
