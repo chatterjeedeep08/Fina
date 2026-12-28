@@ -1,5 +1,6 @@
 import type { Jurisdiction } from '../jurisdiction';
 import { legal } from './legal';
+import { merchants, trades } from './merchants';
 import { rules } from './rules';
 
 export const india: Jurisdiction = {
@@ -26,6 +27,8 @@ export const india: Jurisdiction = {
   disclaimer:
     'This is general information, not tax or investment advice. Fina is not a SEBI-registered investment adviser. Rules and rates change, so check the source before you act.',
   rules,
+  merchants,
+  trades,
   legal,
   // Placeholders: a real person and address must be named before launch. The
   // DPDP Rules 2025 (rule 14) allow at most 90 days to answer.

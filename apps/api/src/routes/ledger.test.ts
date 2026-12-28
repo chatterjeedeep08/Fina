@@ -165,9 +165,10 @@ describe('transactions', () => {
       accountId: from,
       ...tea,
       notes: 'with Asha',
+      category: null,
     });
     const res = await call('PATCH', `/transactions/${id}`, { accountId: to, notes: null });
-    expect(res.json()).toEqual({ id, accountId: to, ...tea });
+    expect(res.json()).toEqual({ id, accountId: to, ...tea, category: null });
     expect(await balances()).toEqual(['1000050', '-2000']);
   });
 

@@ -151,6 +151,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/transactions/unsorted': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How many transactions have no category */
+    get: operations['countUnsorted'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/transactions/{id}': {
     parameters: {
       query?: never;
@@ -168,6 +185,40 @@ export interface paths {
     head?: never;
     /** Change a transaction, or move it to another account */
     patch: operations['changeTransaction'];
+    trace?: never;
+  };
+  '/transactions/{id}/alike': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How many other transactions a remembered category would change */
+    get: operations['getAlike'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/transactions/{id}/category': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Pick a transaction's category, and maybe the same for others like it */
+    patch: operations['chooseCategory'];
     trace?: never;
   };
   '/imports/layout': {
@@ -1244,6 +1295,56 @@ export interface operations {
         to?: string;
         minAmount?: string;
         maxAmount?: string;
+        category?:
+          | 'salary'
+          | 'business_income'
+          | 'interest'
+          | 'refund'
+          | 'other_income'
+          | 'rent'
+          | 'home_upkeep'
+          | 'home_loan'
+          | 'groceries'
+          | 'dining'
+          | 'food_delivery'
+          | 'fuel'
+          | 'cab'
+          | 'public_transport'
+          | 'vehicle_upkeep'
+          | 'vehicle_loan'
+          | 'travel'
+          | 'electricity'
+          | 'water'
+          | 'gas'
+          | 'mobile'
+          | 'broadband'
+          | 'dth'
+          | 'shopping'
+          | 'subscriptions'
+          | 'outings'
+          | 'medical'
+          | 'fitness'
+          | 'personal_care'
+          | 'education'
+          | 'family_support'
+          | 'giving'
+          | 'insurance'
+          | 'mutual_funds'
+          | 'stocks'
+          | 'ppf'
+          | 'nps'
+          | 'deposits'
+          | 'gold'
+          | 'investment_payout'
+          | 'loan_repayment'
+          | 'card_payment'
+          | 'own_transfer'
+          | 'person_transfer'
+          | 'cash'
+          | 'bank_fees'
+          | 'tax'
+          | 'other'
+          | 'none';
         search?: string;
         cursor?: string;
       };
@@ -1274,6 +1375,58 @@ export interface operations {
               };
               description: string;
               notes: string | null;
+              category:
+                | (
+                    | 'salary'
+                    | 'business_income'
+                    | 'interest'
+                    | 'refund'
+                    | 'other_income'
+                    | 'rent'
+                    | 'home_upkeep'
+                    | 'home_loan'
+                    | 'groceries'
+                    | 'dining'
+                    | 'food_delivery'
+                    | 'fuel'
+                    | 'cab'
+                    | 'public_transport'
+                    | 'vehicle_upkeep'
+                    | 'vehicle_loan'
+                    | 'travel'
+                    | 'electricity'
+                    | 'water'
+                    | 'gas'
+                    | 'mobile'
+                    | 'broadband'
+                    | 'dth'
+                    | 'shopping'
+                    | 'subscriptions'
+                    | 'outings'
+                    | 'medical'
+                    | 'fitness'
+                    | 'personal_care'
+                    | 'education'
+                    | 'family_support'
+                    | 'giving'
+                    | 'insurance'
+                    | 'mutual_funds'
+                    | 'stocks'
+                    | 'ppf'
+                    | 'nps'
+                    | 'deposits'
+                    | 'gold'
+                    | 'investment_payout'
+                    | 'loan_repayment'
+                    | 'card_payment'
+                    | 'own_transfer'
+                    | 'person_transfer'
+                    | 'cash'
+                    | 'bank_fees'
+                    | 'tax'
+                    | 'other'
+                  )
+                | null;
             }[];
             nextCursor: string | null;
           };
@@ -1362,6 +1515,58 @@ export interface operations {
             };
             description: string;
             notes: string | null;
+            category:
+              | (
+                  | 'salary'
+                  | 'business_income'
+                  | 'interest'
+                  | 'refund'
+                  | 'other_income'
+                  | 'rent'
+                  | 'home_upkeep'
+                  | 'home_loan'
+                  | 'groceries'
+                  | 'dining'
+                  | 'food_delivery'
+                  | 'fuel'
+                  | 'cab'
+                  | 'public_transport'
+                  | 'vehicle_upkeep'
+                  | 'vehicle_loan'
+                  | 'travel'
+                  | 'electricity'
+                  | 'water'
+                  | 'gas'
+                  | 'mobile'
+                  | 'broadband'
+                  | 'dth'
+                  | 'shopping'
+                  | 'subscriptions'
+                  | 'outings'
+                  | 'medical'
+                  | 'fitness'
+                  | 'personal_care'
+                  | 'education'
+                  | 'family_support'
+                  | 'giving'
+                  | 'insurance'
+                  | 'mutual_funds'
+                  | 'stocks'
+                  | 'ppf'
+                  | 'nps'
+                  | 'deposits'
+                  | 'gold'
+                  | 'investment_payout'
+                  | 'loan_repayment'
+                  | 'card_payment'
+                  | 'own_transfer'
+                  | 'person_transfer'
+                  | 'cash'
+                  | 'bank_fees'
+                  | 'tax'
+                  | 'other'
+                )
+              | null;
           };
         };
       };
@@ -1415,6 +1620,52 @@ export interface operations {
       };
     };
   };
+  countUnsorted: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Default Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            count: number;
+          };
+        };
+      };
+      /** @description Default Response */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+    };
+  };
   getTransaction: {
     parameters: {
       query?: never;
@@ -1446,6 +1697,58 @@ export interface operations {
             };
             description: string;
             notes: string | null;
+            category:
+              | (
+                  | 'salary'
+                  | 'business_income'
+                  | 'interest'
+                  | 'refund'
+                  | 'other_income'
+                  | 'rent'
+                  | 'home_upkeep'
+                  | 'home_loan'
+                  | 'groceries'
+                  | 'dining'
+                  | 'food_delivery'
+                  | 'fuel'
+                  | 'cab'
+                  | 'public_transport'
+                  | 'vehicle_upkeep'
+                  | 'vehicle_loan'
+                  | 'travel'
+                  | 'electricity'
+                  | 'water'
+                  | 'gas'
+                  | 'mobile'
+                  | 'broadband'
+                  | 'dth'
+                  | 'shopping'
+                  | 'subscriptions'
+                  | 'outings'
+                  | 'medical'
+                  | 'fitness'
+                  | 'personal_care'
+                  | 'education'
+                  | 'family_support'
+                  | 'giving'
+                  | 'insurance'
+                  | 'mutual_funds'
+                  | 'stocks'
+                  | 'ppf'
+                  | 'nps'
+                  | 'deposits'
+                  | 'gold'
+                  | 'investment_payout'
+                  | 'loan_repayment'
+                  | 'card_payment'
+                  | 'own_transfer'
+                  | 'person_transfer'
+                  | 'cash'
+                  | 'bank_fees'
+                  | 'tax'
+                  | 'other'
+                )
+              | null;
           };
         };
       };
@@ -1590,6 +1893,311 @@ export interface operations {
             };
             description: string;
             notes: string | null;
+            category:
+              | (
+                  | 'salary'
+                  | 'business_income'
+                  | 'interest'
+                  | 'refund'
+                  | 'other_income'
+                  | 'rent'
+                  | 'home_upkeep'
+                  | 'home_loan'
+                  | 'groceries'
+                  | 'dining'
+                  | 'food_delivery'
+                  | 'fuel'
+                  | 'cab'
+                  | 'public_transport'
+                  | 'vehicle_upkeep'
+                  | 'vehicle_loan'
+                  | 'travel'
+                  | 'electricity'
+                  | 'water'
+                  | 'gas'
+                  | 'mobile'
+                  | 'broadband'
+                  | 'dth'
+                  | 'shopping'
+                  | 'subscriptions'
+                  | 'outings'
+                  | 'medical'
+                  | 'fitness'
+                  | 'personal_care'
+                  | 'education'
+                  | 'family_support'
+                  | 'giving'
+                  | 'insurance'
+                  | 'mutual_funds'
+                  | 'stocks'
+                  | 'ppf'
+                  | 'nps'
+                  | 'deposits'
+                  | 'gold'
+                  | 'investment_payout'
+                  | 'loan_repayment'
+                  | 'card_payment'
+                  | 'own_transfer'
+                  | 'person_transfer'
+                  | 'cash'
+                  | 'bank_fees'
+                  | 'tax'
+                  | 'other'
+                )
+              | null;
+          };
+        };
+      };
+      /** @description Default Response */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+    };
+  };
+  getAlike: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Default Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            payee: string | null;
+            count: number;
+          };
+        };
+      };
+      /** @description Default Response */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+    };
+  };
+  chooseCategory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          category:
+            | 'salary'
+            | 'business_income'
+            | 'interest'
+            | 'refund'
+            | 'other_income'
+            | 'rent'
+            | 'home_upkeep'
+            | 'home_loan'
+            | 'groceries'
+            | 'dining'
+            | 'food_delivery'
+            | 'fuel'
+            | 'cab'
+            | 'public_transport'
+            | 'vehicle_upkeep'
+            | 'vehicle_loan'
+            | 'travel'
+            | 'electricity'
+            | 'water'
+            | 'gas'
+            | 'mobile'
+            | 'broadband'
+            | 'dth'
+            | 'shopping'
+            | 'subscriptions'
+            | 'outings'
+            | 'medical'
+            | 'fitness'
+            | 'personal_care'
+            | 'education'
+            | 'family_support'
+            | 'giving'
+            | 'insurance'
+            | 'mutual_funds'
+            | 'stocks'
+            | 'ppf'
+            | 'nps'
+            | 'deposits'
+            | 'gold'
+            | 'investment_payout'
+            | 'loan_repayment'
+            | 'card_payment'
+            | 'own_transfer'
+            | 'person_transfer'
+            | 'cash'
+            | 'bank_fees'
+            | 'tax'
+            | 'other';
+          remember: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description Default Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: date */
+            bookedOn: string;
+            amount: {
+              amountMinor: string;
+              /** @enum {string} */
+              currency: 'INR' | 'EUR' | 'USD';
+            };
+            description: string;
+            notes: string | null;
+            category:
+              | (
+                  | 'salary'
+                  | 'business_income'
+                  | 'interest'
+                  | 'refund'
+                  | 'other_income'
+                  | 'rent'
+                  | 'home_upkeep'
+                  | 'home_loan'
+                  | 'groceries'
+                  | 'dining'
+                  | 'food_delivery'
+                  | 'fuel'
+                  | 'cab'
+                  | 'public_transport'
+                  | 'vehicle_upkeep'
+                  | 'vehicle_loan'
+                  | 'travel'
+                  | 'electricity'
+                  | 'water'
+                  | 'gas'
+                  | 'mobile'
+                  | 'broadband'
+                  | 'dth'
+                  | 'shopping'
+                  | 'subscriptions'
+                  | 'outings'
+                  | 'medical'
+                  | 'fitness'
+                  | 'personal_care'
+                  | 'education'
+                  | 'family_support'
+                  | 'giving'
+                  | 'insurance'
+                  | 'mutual_funds'
+                  | 'stocks'
+                  | 'ppf'
+                  | 'nps'
+                  | 'deposits'
+                  | 'gold'
+                  | 'investment_payout'
+                  | 'loan_repayment'
+                  | 'card_payment'
+                  | 'own_transfer'
+                  | 'person_transfer'
+                  | 'cash'
+                  | 'bank_fees'
+                  | 'tax'
+                  | 'other'
+                )
+              | null;
           };
         };
       };

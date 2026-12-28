@@ -275,6 +275,41 @@ export function Choices<T extends string | number | boolean>({
   );
 }
 
+interface SettingRowProps {
+  label: string;
+  value: string;
+  /** A line under the value. */
+  note?: string;
+  onChange: () => void;
+}
+
+/** Something already chosen, which opens the other choices when pressed. */
+export function SettingRow({ label, value, note, onChange }: SettingRowProps) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      role="button"
+      aria-label={`${label}: ${value}. Change`}
+      onPress={onChange}
+      style={({ pressed }) => [
+        styles.setting,
+        { borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <View style={styles.settingText}>
+        <Text style={[styles.settingSmall, { color: colors.textMuted }]}>{label}</Text>
+        <Text style={[styles.settingValue, { color: colors.text }]}>{value}</Text>
+        {note !== undefined && (
+          <Text numberOfLines={1} style={[styles.settingSmall, { color: colors.textMuted }]}>
+            {note}
+          </Text>
+        )}
+      </View>
+      <Text style={[styles.settingChange, { color: colors.tint }]}>Change</Text>
+    </Pressable>
+  );
+}
+
 interface CheckboxProps {
   label: string;
   checked: boolean;
@@ -325,6 +360,19 @@ const styles = StyleSheet.create({
   },
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   buttonText: { fontSize: fontSize.md, fontWeight: '600' },
+  setting: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + space.xs,
+  },
+  settingText: { flex: 1, gap: 2 },
+  settingSmall: { fontSize: fontSize.sm },
+  settingValue: { fontSize: fontSize.md, fontWeight: '600' },
+  settingChange: { fontSize: fontSize.sm, fontWeight: '600' },
   checkbox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, alignSelf: 'stretch' },
   box: {
     width: 24,

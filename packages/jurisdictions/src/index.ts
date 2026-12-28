@@ -3,6 +3,7 @@ import type { Jurisdiction } from './jurisdiction';
 
 export * from './consent';
 export type { CalcTool, Jurisdiction } from './jurisdiction';
+export type { Names } from './merchants';
 export * from './rules';
 export { india };
 

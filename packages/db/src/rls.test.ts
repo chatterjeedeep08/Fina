@@ -3,6 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAuthDb, createDb, type DbHandle } from './client';
 import {
+  categoryRules,
   consents,
   importBatches,
   moneyAccounts,
@@ -260,6 +261,26 @@ describe('accounts and transactions', () => {
     ).rejects.toMatchObject({ cause: { code: '23503' } });
 
     expect(await withUser(app.db, userA, (tx) => tx.select().from(transactions))).toHaveLength(1);
+  });
+});
+
+describe('remembered categories', () => {
+  test("a user cannot see, change or create another's", async () => {
+    const rule = (userId: string) => ({
+      userId,
+      payee: 'lake stores',
+      side: 'out' as const,
+      category: 'groceries',
+    });
+    await withUser(app.db, userA, (tx) => tx.insert(categoryRules).values(rule(userA)));
+    await withUser(app.db, userB, async (tx) => {
+      expect(await tx.select().from(categoryRules)).toEqual([]);
+      expect(await tx.update(categoryRules).set({ category: 'rent' }).returning()).toEqual([]);
+      expect(await tx.delete(categoryRules).returning()).toEqual([]);
+    });
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(categoryRules).values(rule(userA))),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
   });
 });
 

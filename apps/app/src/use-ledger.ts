@@ -3,9 +3,12 @@ import {
   addTransaction,
   changeAccount,
   changeTransaction,
+  chooseCategory,
+  countUnsorted,
   deleteAccount,
   deleteTransaction,
   getAccounts,
+  getAlike,
   getImports,
   getTransaction,
   getTransactions,
@@ -13,6 +16,7 @@ import {
   readStatementLayout,
   reviewStatement,
   undoImport,
+  type CategoryChoice,
   type NewAccount,
   type NewImport,
   type NewTransaction,
@@ -71,6 +75,27 @@ export function useTransaction(id: string) {
   });
 }
 
+/** How many others a remembered category would change. Counted afresh each time it is asked. */
+export function useAlike(id: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['alike', userId, id],
+    queryFn: () => getAlike(api, id),
+    enabled: userId !== undefined,
+    gcTime: 0,
+  });
+}
+
+/** How many transactions have no category. */
+export function useUnsorted() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['unsorted', userId],
+    queryFn: () => countUnsorted(api),
+    enabled: userId !== undefined,
+  });
+}
+
 /** A change to an account or transaction. Any of them can move balances and lists. */
 function useLedgerChange<T, R>(mutationFn: (input: T) => Promise<R>) {
   const queryClient = useQueryClient();
@@ -87,6 +112,7 @@ function useLedgerChange<T, R>(mutationFn: (input: T) => Promise<R>) {
         queryClient.invalidateQueries({ queryKey: ['accounts', userId] }),
         queryClient.invalidateQueries({ queryKey: ['transactions', userId] }),
         queryClient.invalidateQueries({ queryKey: ['imports', userId] }),
+        queryClient.invalidateQueries({ queryKey: ['unsorted', userId] }),
       ]);
     },
     // Agreement may have lapsed because a text changed.
@@ -108,6 +134,18 @@ export const useSaveTransaction = (id?: string) =>
   );
 export const useDeleteTransaction = () =>
   useLedgerChange((id: string) => deleteTransaction(api, id));
+
+/** Picks a transaction's category, and maybe the same for others like it. */
+export function useChooseCategory(id: string) {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useLedgerChange(async (body: CategoryChoice) => {
+    const changed = await chooseCategory(api, id, body);
+    // The page underneath shows it, and is not fetched again while open.
+    queryClient.setQueryData(['transaction', userId, id], changed);
+    return changed;
+  });
+}
 
 /** Statements imported into an account, newest first. */
 export function useImports(accountId: string) {

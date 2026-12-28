@@ -45,6 +45,21 @@ Old `.xls` files are read by SheetJS, installed from its own site because npm on
 
 Reading files is in `apps/api/src/imports/read-file.ts`. Finding columns, dates and amounts is in `statement.ts` next to it.
 
+## Categories
+
+Every transaction is sorted when it is added, imported or its description changes. The first of these that fits decides:
+
+1. What the person chose for the same payee before (`category_rules`), for money going the same way.
+2. What banks write themselves: ATM withdrawals, charges, interest, salary (`apps/api/src/categories/guess.ts`).
+3. Companies, then words like "bakery" in a shop's name (`packages/jurisdictions/src/<country>/merchants.ts`).
+
+Otherwise it stays without a category, and Money offers it for sorting. Payments to people do, since nothing says what they were for. Only who was paid is looked at, because UPI apps write their own names in the note.
+
+- The categories are in `packages/domain/src/categories.ts`. Their ids are stored, so never rename one.
+- `category_chosen` marks what a person picked by hand. Nothing automatic changes it.
+- Transactions from before categories were added have none. Undo and repeat their import to sort them.
+- `apps/api/src/categories/sample.ts` is a made-up labelled sample. The tests fail when a bank drops below 85% right. Never add lines from a real statement.
+
 ## Usage analytics
 
 Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for people who turned on "Share usage analytics". It is off until `apps/app/.env` (copy `apps/app/.env.example`) has `POSTHOG_KEY`, the project token that starts with `phc_`. Restart the web app after changing it. For staging, set the repository variable `STAGING_POSTHOG_KEY`.
@@ -61,17 +76,17 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 
 ## Layout
 
-| Path                     | What                                                                                                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, `/accounts`, `/transactions`, `/imports`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
-| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                                                                |
-| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                                                                |
-| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                                                                      |
-| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                                                                         |
-| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                                                             |
-| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                                                                      |
-| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                                                             |
-| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                                                               |
+| Path                     | What                                                                                                                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, `/accounts`, `/transactions` and their categories, `/imports`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
+| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                                                                                     |
+| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                                                                                     |
+| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                                                                                           |
+| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                                                                                              |
+| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                                                                                  |
+| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules, merchants                                                                                                                                |
+| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                                                                                  |
+| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                                                                                    |
 
 ## Rules the code enforces
 

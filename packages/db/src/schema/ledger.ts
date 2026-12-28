@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   check,
   date,
@@ -9,6 +10,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -95,6 +97,12 @@ export const transactions = pgTable(
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     description: text('description').notNull(),
     notes: text('notes'),
+    /** Who was paid or who paid, from the description, to find others like it. */
+    payee: text('payee'),
+    /** A CategoryId in @fina/domain. Null when none could be told. */
+    category: text('category'),
+    /** The person picked the category for this one. Nothing automatic changes it. */
+    categoryChosen: boolean('category_chosen').notNull().default(false),
     /** The import that added it. Cleared if it is moved to another account. */
     importBatchId: uuid('import_batch_id'),
     /** Recognises it when a statement is imported again. Null when added by hand. */
@@ -120,7 +128,32 @@ export const transactions = pgTable(
     uniqueIndex('transactions_dedupe_key').on(t.userId, t.dedupeHash),
     // The order lists are shown in, for one account and for all of them.
     index('transactions_account_idx').on(t.accountId, t.bookedOn, t.createdAt, t.id),
+    index('transactions_payee_idx').on(t.userId, t.payee),
     index('transactions_user_idx').on(t.userId, t.bookedOn, t.createdAt, t.id),
     check('transactions_amount_check', sql`${t.amountMinor} <> 0`),
+  ],
+);
+
+const sides = ['in', 'out'] as const;
+
+/**
+ * Categories people chose for everything from one payee, one for each way the
+ * money can go. They come before Fina's own rules.
+ */
+export const categoryRules = pgTable(
+  'category_rules',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** As in transactions. */
+    payee: text('payee').notNull(),
+    side: text('side', { enum: sides }).notNull(),
+    category: text('category').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.payee, t.side] }),
+    check('category_rules_side_check', sql`${t.side} in (${oneOf(sides)})`),
   ],
 );

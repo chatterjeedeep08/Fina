@@ -169,6 +169,39 @@ export async function changeTransaction(
   );
 }
 
+export type CategoryChoice =
+  paths['/transactions/{id}/category']['patch']['requestBody']['content']['application/json'];
+export type AlikeTransactions =
+  paths['/transactions/{id}/alike']['get']['responses'][200]['content']['application/json'];
+
+/** GET /transactions/:id/alike: how many others a remembered category would change. */
+export async function getAlike(client: ApiClient, id: string): Promise<AlikeTransactions> {
+  return dataOf(
+    'GET /transactions/:id/alike',
+    await client.GET('/transactions/{id}/alike', { params: { path: { id } } }),
+  );
+}
+
+export async function chooseCategory(
+  client: ApiClient,
+  id: string,
+  body: CategoryChoice,
+): Promise<Transaction> {
+  return dataOf(
+    'PATCH /transactions/:id/category',
+    await client.PATCH('/transactions/{id}/category', { params: { path: { id } }, body }),
+  );
+}
+
+/** GET /transactions/unsorted: how many transactions have no category. */
+export async function countUnsorted(client: ApiClient): Promise<number> {
+  const { count } = dataOf(
+    'GET /transactions/unsorted',
+    await client.GET('/transactions/unsorted'),
+  );
+  return count;
+}
+
 export async function deleteTransaction(client: ApiClient, id: string): Promise<void> {
   assertOk(
     'DELETE /transactions/:id',

@@ -11,7 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ColumnPicker } from '../../../src/ColumnPicker';
 import { Button, Checkbox, Choices, DeleteButton, Field } from '../../../src/controls';
 import { showDay } from '../../../src/day';
-import { accountTitle, amountText, isDebt } from '../../../src/ledger';
+import { accountTitle, amountText, isDebt, unsortedText } from '../../../src/ledger';
 import { Loading, Page, Problem } from '../../../src/Page';
 import { pickFile, type PickedFile } from '../../../src/pick-file';
 import {
@@ -34,6 +34,7 @@ import {
   useReadLayout,
   useReviewStatement,
   useUndoImport,
+  useUnsorted,
 } from '../../../src/use-ledger';
 
 export default function ImportStatement() {
@@ -483,6 +484,7 @@ function Review({
 
 function Done({ added, onAnother }: { added: Import; onAnother: () => void }) {
   const undo = useUndoImport();
+  const unsorted = useUnsorted().data ?? 0;
   return (
     <Page>
       <Title text={`${transactionCount(added.count)} imported`} />
@@ -496,6 +498,16 @@ function Done({ added, onAnother }: { added: Import; onAnother: () => void }) {
             router.back();
           }}
         />
+        {unsorted > 0 && (
+          <Button
+            quiet
+            label={unsortedText(unsorted)}
+            disabled={undo.isPending}
+            onPress={() => {
+              router.push({ pathname: '/transactions', params: { category: 'none' } });
+            }}
+          />
+        )}
         <Button
           quiet
           label="Import another statement"
