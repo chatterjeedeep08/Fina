@@ -1,6 +1,9 @@
 import { CURRENCY_CODES, type Money } from '@fina/domain';
 import { z } from 'zod';
 
+/** A lakh crore rupees. Far above any real answer, far below what a bigint column holds. */
+export const MAX_AMOUNT_MINOR = 100_000_000_000_000n;
+
 const currency = z.enum(CURRENCY_CODES);
 
 /**

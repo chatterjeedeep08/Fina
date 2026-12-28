@@ -56,7 +56,7 @@ export const fromWire = (m: WireMoney): Money => ({
 
 const toPlain = (m: WireMoney): string => moneyToPlain(fromWire(m));
 
-const toWire = (m: Money): WireMoney => ({
+export const toWire = (m: Money): WireMoney => ({
   amountMinor: m.amountMinor.toString(),
   currency: m.currency,
 });

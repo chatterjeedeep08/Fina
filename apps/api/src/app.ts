@@ -11,10 +11,12 @@ import { randomUUID } from 'node:crypto';
 import type { AuthOptions } from './auth/auth';
 import { registerAuth } from './auth/plugin';
 import { loggerOptions } from './logger';
+import { accountRoutes } from './routes/accounts';
 import { consentRoutes } from './routes/consents';
 import { healthRoutes, type ReadinessCheck } from './routes/health';
 import { meRoutes } from './routes/me';
 import { profileRoutes } from './routes/profile';
+import { transactionRoutes } from './routes/transactions';
 
 export interface AppOptions {
   version: string;
@@ -90,6 +92,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await app.register(meRoutes);
     await app.register(consentRoutes);
     await app.register(profileRoutes);
+    await app.register(accountRoutes);
+    await app.register(transactionRoutes);
   }
 
   app.get('/openapi.json', { schema: { hide: true } }, () => app.swagger());

@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAuthDb, createDb, type DbHandle } from './client';
-import { consents, profiles, sessions, userSettings, users } from './schema';
+import {
+  consents,
+  moneyAccounts,
+  profiles,
+  sessions,
+  transactions,
+  userSettings,
+  users,
+} from './schema';
 import { appUrl } from './test/env';
 import { withUser, type Tx } from './with-user';
 
@@ -204,6 +212,53 @@ describe('profiles', () => {
     ).rejects.toThrow();
     const [mine] = await withUser(app.db, userA, (tx) => tx.select().from(profiles));
     expect(mine).toMatchObject({ userId: userA, dependants: null });
+  });
+});
+
+describe('accounts and transactions', () => {
+  const account = (userId: string) => ({
+    userId,
+    type: 'bank' as const,
+    name: 'Savings',
+    currency: 'INR',
+    openingBalanceMinor: 100n,
+    openingDate: '2026-12-01',
+  });
+  const spend = (userId: string, accountId: string) => ({
+    userId,
+    accountId,
+    bookedOn: '2026-12-02',
+    amountMinor: -5n,
+    description: 'Tea',
+  });
+
+  test("a user cannot see, change, create or add to another's", async () => {
+    const [mine] = await withUser(app.db, userA, async (tx) => {
+      const added = await tx.insert(moneyAccounts).values(account(userA)).returning();
+      await tx.insert(transactions).values(spend(userA, added[0]?.id ?? ''));
+      return added;
+    });
+    if (!mine) throw new Error('no account');
+
+    await withUser(app.db, userB, async (tx) => {
+      for (const table of [moneyAccounts, transactions]) {
+        expect(await tx.select().from(table)).toEqual([]);
+        expect(await tx.update(table).set({ updatedAt: new Date() }).returning()).toEqual([]);
+        expect(await tx.delete(table).returning()).toEqual([]);
+      }
+    });
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(moneyAccounts).values(account(userA))),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    // The policy stops the first of these, the foreign key the second.
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(transactions).values(spend(userA, mine.id))),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(transactions).values(spend(userB, mine.id))),
+    ).rejects.toMatchObject({ cause: { code: '23503' } });
+
+    expect(await withUser(app.db, userA, (tx) => tx.select().from(transactions))).toHaveLength(1);
   });
 });
 

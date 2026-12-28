@@ -15,7 +15,7 @@ pnpm --filter @fina/api dev                  # API on :3000; then, in a second t
 pnpm --filter @fina/app web
 ```
 
-The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal when you need it. The web app opens on http://localhost:8081 with the sign-in screen. Enter any email address: there is no email service yet, so the 6-digit code is printed in the API's terminal. The first sign-in goes to the consent screen; agree to the required items to continue. Seven onboarding steps follow. After that, the Home tab should read "API: ok". For the iOS simulator or an Android emulator, run `pnpm --filter @fina/app ios` or `android` instead of `web`. A phone on the same Wi-Fi needs the laptop's address: `API_URL=http://192.168.x.y:3000 pnpm --filter @fina/app start`.
+The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal when you need it. The web app opens on http://localhost:8081 with the sign-in screen. Enter any email address: there is no email service yet, so the 6-digit code is printed in the API's terminal. The first sign-in goes to the consent screen; agree to the required items to continue. Seven onboarding steps follow. After that, the Home tab should read "API: ok", and the Money tab is where accounts and transactions are added. For the iOS simulator or an Android emulator, run `pnpm --filter @fina/app ios` or `android` instead of `web`. A phone on the same Wi-Fi needs the laptop's address: `API_URL=http://192.168.x.y:3000 pnpm --filter @fina/app start`.
 
 After pulling changes, run `pnpm install` and `pnpm --filter @fina/api migrate:dev` again.
 
@@ -51,17 +51,17 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 
 ## Layout
 
-| Path                     | What                                                                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
-| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                      |
-| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                      |
-| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                            |
-| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                               |
-| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                   |
-| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                            |
-| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                   |
-| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                     |
+| Path                     | What                                                                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, `/accounts`, `/transactions`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
+| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                                                    |
+| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                                                    |
+| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                                                          |
+| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                                                             |
+| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                                                 |
+| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                                                          |
+| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                                                 |
+| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                                                   |
 
 ## Rules the code enforces
 
@@ -72,10 +72,12 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 - The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.
 - Routes that handle financial data add `requireConsent` after `app.requireUser`: 403 until the required consents are given.
 - Onboarding answers are in `profiles`, saved step by step, so the app resumes at `onboarding_step`. Settings > About you changes them later through the same `PATCH /profile`.
+- Accounts are in `money_accounts` (`accounts` belongs to Better Auth) and money owed is negative. A balance is never stored: it is the opening balance plus every transaction, added up in SQL. For that to hold, no transaction may be dated before its account's `opening_date`; the API checks this on every change.
+- Foreign keys are checked without row-level security. A table that refers to another user-owned table includes `user_id` in the key, as `transactions` does, or people could attach rows to someone else's.
 - The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
 - Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
 - Tax and savings figures live in `packages/jurisdictions/src/<country>/rules.ts`, each with its dates and an official source. `migrate:dev` copies them to `rule_params`, which the API can only read. When a rule's dates have passed and nothing newer is recorded, it comes back marked `outdated`.
-- Logs and Sentry never carry request bodies, query strings, or fields named like amounts, descriptions, merchants or messages.
+- Logs and Sentry never carry request bodies, query strings, or fields named like amounts, balances, descriptions, notes, merchants or messages.
 - Bedrock settings must name ap-south-1 and an India geography profile (`in.`); anything else stops the API at boot.
 
 ## Changing the API
