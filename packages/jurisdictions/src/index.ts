@@ -2,7 +2,8 @@ import { india } from './in';
 import type { Jurisdiction } from './jurisdiction';
 
 export * from './consent';
-export type { Jurisdiction } from './jurisdiction';
+export type { CalcTool, Jurisdiction } from './jurisdiction';
+export * from './rules';
 export { india };
 
 /** Every country Fina can be used in. */
