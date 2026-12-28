@@ -89,3 +89,108 @@ export async function answerProfileStep(client: ApiClient, body: StepAnswer): Pr
   }
   return data;
 }
+
+export type AccountList =
+  paths['/accounts']['get']['responses'][200]['content']['application/json'];
+export type Account = AccountList['accounts'][number];
+export type NewAccount = paths['/accounts']['post']['requestBody']['content']['application/json'];
+export type AccountChange = NonNullable<
+  paths['/accounts/{id}']['patch']['requestBody']
+>['content']['application/json'];
+
+/** GET /accounts: every account with its balance. */
+export async function getAccounts(client: ApiClient): Promise<AccountList> {
+  return dataOf('GET /accounts', await client.GET('/accounts'));
+}
+
+export async function addAccount(client: ApiClient, body: NewAccount): Promise<Account> {
+  return dataOf('POST /accounts', await client.POST('/accounts', { body }));
+}
+
+export async function changeAccount(
+  client: ApiClient,
+  id: string,
+  body: AccountChange,
+): Promise<Account> {
+  return dataOf(
+    'PATCH /accounts/:id',
+    await client.PATCH('/accounts/{id}', { params: { path: { id } }, body }),
+  );
+}
+
+/** Deletes the account's transactions too. */
+export async function deleteAccount(client: ApiClient, id: string): Promise<void> {
+  assertOk(
+    'DELETE /accounts/:id',
+    await client.DELETE('/accounts/{id}', { params: { path: { id } } }),
+  );
+}
+
+export type TransactionPage =
+  paths['/transactions']['get']['responses'][200]['content']['application/json'];
+export type Transaction = TransactionPage['transactions'][number];
+export type TransactionQuery = NonNullable<paths['/transactions']['get']['parameters']['query']>;
+export type NewTransaction =
+  paths['/transactions']['post']['requestBody']['content']['application/json'];
+export type TransactionChange = NonNullable<
+  paths['/transactions/{id}']['patch']['requestBody']
+>['content']['application/json'];
+
+/** GET /transactions: one page, newest first. */
+export async function getTransactions(
+  client: ApiClient,
+  query: TransactionQuery,
+): Promise<TransactionPage> {
+  return dataOf('GET /transactions', await client.GET('/transactions', { params: { query } }));
+}
+
+export async function getTransaction(client: ApiClient, id: string): Promise<Transaction> {
+  return dataOf(
+    'GET /transactions/:id',
+    await client.GET('/transactions/{id}', { params: { path: { id } } }),
+  );
+}
+
+export async function addTransaction(
+  client: ApiClient,
+  body: NewTransaction,
+): Promise<Transaction> {
+  return dataOf('POST /transactions', await client.POST('/transactions', { body }));
+}
+
+export async function changeTransaction(
+  client: ApiClient,
+  id: string,
+  body: TransactionChange,
+): Promise<Transaction> {
+  return dataOf(
+    'PATCH /transactions/:id',
+    await client.PATCH('/transactions/{id}', { params: { path: { id } }, body }),
+  );
+}
+
+export async function deleteTransaction(client: ApiClient, id: string): Promise<void> {
+  assertOk(
+    'DELETE /transactions/:id',
+    await client.DELETE('/transactions/{id}', { params: { path: { id } } }),
+  );
+}
+
+interface Answer<T> {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}
+
+/** Throws unless the API answered 2xx. The error's cause is the body: `{ code, message }`. */
+function assertOk(call: string, { error, response }: Answer<unknown>): void {
+  if (!response.ok) {
+    throw new Error(`${call} failed with ${String(response.status)}`, { cause: error });
+  }
+}
+
+function dataOf<T>(call: string, answer: Answer<T>): T {
+  assertOk(call, answer);
+  if (answer.data === undefined) throw new Error(`${call} answered without a body`);
+  return answer.data;
+}

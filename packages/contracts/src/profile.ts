@@ -1,6 +1,6 @@
 import { RISK_APPETITES, RISK_OPTION_COUNT, sum, type RiskQuestion } from '@fina/domain';
 import { z } from 'zod';
-import { MoneyJson } from './money';
+import { MAX_AMOUNT_MINOR, MoneyJson } from './money';
 
 /** The onboarding steps, in the order they are asked. */
 export const onboardingSteps = [
@@ -25,9 +25,6 @@ export const debtTypes = [
 ] as const;
 export const taxRegimes = ['old', 'new', 'unsure'] as const;
 export const costKinds = ['housing', 'utilities', 'school_fees', 'other'] as const;
-
-/** A lakh crore rupees. Far above any real answer, far below what a bigint column holds. */
-const MAX_AMOUNT_MINOR = 100_000_000_000_000n;
 
 const amount = MoneyJson.refine((m) => m.amountMinor >= 0n && m.amountMinor < MAX_AMOUNT_MINOR, {
   error: 'must be zero or more, and below the limit',

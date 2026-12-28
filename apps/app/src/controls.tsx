@@ -24,6 +24,8 @@ interface ButtonProps {
   onPress: () => void;
   /** A text-only button for the less important action. */
   quiet?: boolean;
+  /** For deleting something. */
+  danger?: boolean;
   /** A bordered button in the page's own colours, with a logo before the label. */
   logo?: ReactNode;
   busy?: boolean;
@@ -34,13 +36,15 @@ export function Button({
   label,
   onPress,
   quiet = false,
+  danger = false,
   logo,
   busy = false,
   disabled,
 }: ButtonProps) {
   const { colors } = useTheme();
   const off = busy || disabled === true;
-  const color = logo ? colors.text : quiet ? colors.tint : colors.onTint;
+  const tint = danger ? colors.negative : colors.tint;
+  const color = logo ? colors.text : quiet ? tint : colors.onTint;
   return (
     <Pressable
       accessibilityRole="button"
@@ -50,9 +54,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        logo
-          ? { borderWidth: 1, borderColor: colors.border }
-          : !quiet && { backgroundColor: colors.tint },
+        logo ? { borderWidth: 1, borderColor: colors.border } : !quiet && { backgroundColor: tint },
         { opacity: pressed || off ? 0.6 : 1 },
       ]}
     >
@@ -105,7 +107,7 @@ export function Field({ label, hint, prefix, onFocus, onBlur, ...input }: FieldP
             onBlur?.(event);
           }}
           {...input}
-          style={[styles.input, { color: colors.text }]}
+          style={[styles.input, input.multiline && styles.multiline, { color: colors.text }]}
         />
       </View>
     </>
@@ -140,6 +142,50 @@ export function AmountField({ value, onChange, currency, locale, ...field }: Amo
         setShown(groupAmount(value, locale));
       }}
     />
+  );
+}
+
+interface DeleteButtonProps {
+  label: string;
+  /** What will be lost, asked before anything happens. */
+  question: string;
+  busy: boolean;
+  disabled?: boolean;
+  onDelete: () => void;
+}
+
+/** Asks in the page before deleting. React Native's own dialog does not exist on web. */
+export function DeleteButton({ label, question, busy, disabled, onDelete }: DeleteButtonProps) {
+  const { colors } = useTheme();
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <Button
+        quiet
+        danger
+        label={label}
+        disabled={disabled === true}
+        onPress={() => {
+          setAsking(true);
+        }}
+      />
+    );
+  }
+  return (
+    <View style={[styles.confirm, { borderColor: colors.negative }]}>
+      <Text role="alert" style={[styles.question, { color: colors.text }]}>
+        {question}
+      </Text>
+      <Button danger label={label} busy={busy} onPress={onDelete} />
+      <Button
+        quiet
+        label="Keep it"
+        disabled={busy}
+        onPress={() => {
+          setAsking(false);
+        }}
+      />
+    </View>
   );
 }
 
@@ -256,6 +302,9 @@ export function Checkbox({ label, checked, onChange, missing = false }: Checkbox
   );
 }
 
+/** The box around a field shows focus. Browsers ignore the width unless the style is set too. */
+const noOutline = { outlineWidth: 0, outlineStyle: 'solid' } as const;
+
 const styles = StyleSheet.create({
   button: {
     minHeight: 48,
@@ -279,6 +328,14 @@ const styles = StyleSheet.create({
   },
   tick: { fontSize: fontSize.md, lineHeight: 20, fontWeight: '700' },
   checkboxLabel: { flex: 1, fontSize: fontSize.md, lineHeight: 22 },
+  confirm: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: space.md,
+    gap: space.sm,
+    marginTop: space.md,
+  },
+  question: { fontSize: fontSize.md, lineHeight: 24 },
   label: { fontSize: fontSize.sm, fontWeight: '600', marginBottom: space.xs },
   hint: { fontSize: fontSize.sm, lineHeight: 18, marginBottom: space.sm },
   inputBox: {
@@ -290,7 +347,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   prefix: { fontSize: fontSize.md, marginRight: space.sm },
-  input: { flex: 1, minWidth: 0, minHeight: 46, fontSize: fontSize.md, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, minHeight: 46, fontSize: fontSize.md, ...noOutline },
+  multiline: { paddingVertical: space.sm + space.xs },
   choices: { gap: space.sm },
   choice: {
     flexDirection: 'row',

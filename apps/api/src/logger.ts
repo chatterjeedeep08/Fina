@@ -3,7 +3,8 @@ import { stdSerializers, type LoggerOptions } from 'pino';
 export const REDACTED = '[redacted]';
 
 /** Field names that may carry financial or personal data, matched at any depth. */
-const SENSITIVE_KEY = /^(amount.*|description|merchant.*|message|narration|note|email|phone)$/i;
+const SENSITIVE_KEY =
+  /^(amount.*|.*balance.*|description|merchant.*|message|narration|notes?|email|phone)$/i;
 
 /** Paths pino's fast redaction removes outright. */
 const REDACT_PATHS = [

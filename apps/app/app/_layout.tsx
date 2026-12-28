@@ -84,6 +84,12 @@ function Pages() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="answers/index" options={{ title: 'About you' }} />
         <Stack.Screen name="answers/[step]" options={{ title: 'Change your answer' }} />
+        <Stack.Screen name="accounts/new" options={{ title: 'Add an account' }} />
+        <Stack.Screen name="accounts/[id]/index" options={{ title: 'Account' }} />
+        <Stack.Screen name="accounts/[id]/edit" options={{ title: 'Edit account' }} />
+        <Stack.Screen name="transactions/index" options={{ title: 'Transactions' }} />
+        <Stack.Screen name="transactions/new" options={{ title: 'Add a transaction' }} />
+        <Stack.Screen name="transactions/[id]" options={{ title: 'Edit transaction' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       </Stack.Protected>
       <Stack.Protected guard={view === 'consent'}>

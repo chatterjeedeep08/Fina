@@ -33,7 +33,7 @@ describe('log redaction', () => {
     });
   });
 
-  test('removes amount*, description, merchant and message fields at any depth', () => {
+  test('removes amount*, *balance*, notes, description, merchant and message fields at any depth', () => {
     const { log, lines } = capture();
     log.info(
       {
@@ -43,6 +43,8 @@ describe('log redaction', () => {
           amount: 1234.56,
           description: 'UPI/rent',
           merchant: 'Landlord',
+          notes: 'for June',
+          openingBalanceMinor: '900',
           nested: [{ message: 'pay me' }],
         },
       },
