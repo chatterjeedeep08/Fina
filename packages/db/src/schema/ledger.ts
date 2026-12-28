@@ -6,10 +6,13 @@ import {
   date,
   foreignKey,
   index,
+  integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { oneOf } from './types';
@@ -22,8 +25,8 @@ const types = ['bank', 'card', 'cash', 'loan', 'wallet'] as const;
  * Auth's: sign-in providers.)
  *
  * The balance is never stored. It is opening_balance_minor plus every
- * transaction, so no transaction may be dated before opening_date. Money owed
- * is negative.
+ * transaction from opening_date on. Earlier ones are history that the opening
+ * balance already includes. Money owed is negative.
  */
 export const moneyAccounts = pgTable(
   'money_accounts',
@@ -53,6 +56,34 @@ export const moneyAccounts = pgTable(
   ],
 );
 
+/** One imported statement. Undoing it deletes the row, and its transactions with it. */
+export const importBatches = pgTable(
+  'import_batches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    /** Without the long numbers banks put in it. The file itself is not kept. */
+    fileName: text('file_name').notNull(),
+    /** How many transactions it added. */
+    count: integer('count').notNull(),
+    /** A hash of the file's headings, to offer the same columns for the next one like it. */
+    layout: text('layout'),
+    /** StatementColumns in @fina/contracts. */
+    columns: jsonb('columns').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'import_batches_account_fk',
+      columns: [t.accountId, t.userId],
+      foreignColumns: [moneyAccounts.id, moneyAccounts.userId],
+    }).onDelete('cascade'),
+    index('import_batches_user_idx').on(t.userId, t.createdAt),
+    unique('import_batches_id_user_id_key').on(t.id, t.userId),
+  ],
+);
+
 export const transactions = pgTable(
   'transactions',
   {
@@ -64,6 +95,10 @@ export const transactions = pgTable(
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     description: text('description').notNull(),
     notes: text('notes'),
+    /** The import that added it. Cleared if it is moved to another account. */
+    importBatchId: uuid('import_batch_id'),
+    /** Recognises it when a statement is imported again. Null when added by hand. */
+    dedupeHash: text('dedupe_hash'),
     /** To the millisecond, so a list's cursor can carry it exactly. */
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -76,6 +111,13 @@ export const transactions = pgTable(
       columns: [t.accountId, t.userId],
       foreignColumns: [moneyAccounts.id, moneyAccounts.userId],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'transactions_import_batch_fk',
+      columns: [t.importBatchId, t.userId],
+      foreignColumns: [importBatches.id, importBatches.userId],
+    }).onDelete('cascade'),
+    index('transactions_import_batch_idx').on(t.importBatchId),
+    uniqueIndex('transactions_dedupe_key').on(t.userId, t.dedupeHash),
     // The order lists are shown in, for one account and for all of them.
     index('transactions_account_idx').on(t.accountId, t.bookedOn, t.createdAt, t.id),
     index('transactions_user_idx').on(t.userId, t.bookedOn, t.createdAt, t.id),

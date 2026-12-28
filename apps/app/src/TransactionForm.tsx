@@ -48,7 +48,7 @@ export function TransactionForm({
   }
 
   function submit() {
-    const read = readTransaction(form, accounts, country.locale);
+    const read = readTransaction(form, accounts, country.locale, transaction);
     if ('problem' in read) {
       setProblem(read.problem);
       return;

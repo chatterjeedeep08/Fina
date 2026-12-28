@@ -29,7 +29,7 @@ async function readAccounts(tx: Tx, id?: string): Promise<z.infer<typeof Account
     .select({
       account: moneyAccounts,
       // sum() of bigints is numeric, so it cannot overflow. Read as text to stay exact.
-      balance: sql<string>`(${moneyAccounts.openingBalanceMinor} + coalesce(sum(${transactions.amountMinor}), 0))::text`,
+      balance: sql<string>`(${moneyAccounts.openingBalanceMinor} + coalesce(sum(${transactions.amountMinor}) filter (where ${transactions.bookedOn} >= ${moneyAccounts.openingDate}), 0))::text`,
     })
     .from(moneyAccounts)
     .leftJoin(transactions, eq(transactions.accountId, moneyAccounts.id))
@@ -143,7 +143,6 @@ export const accountRoutes: FastifyPluginAsync = (fastify) => {
           401: errorResponse,
           403: errorResponse,
           404: errorResponse,
-          409: errorResponse,
         },
       },
     },
@@ -151,30 +150,13 @@ export const accountRoutes: FastifyPluginAsync = (fastify) => {
       req.withUser(async (tx) => {
         const { id } = req.params;
         const { openingBalance, openingDate, name, last4 } = req.body;
-        // Locked, so no transaction can be added before the new opening date
-        // between the check below and the update.
         const [account] = await tx
           .select({ currency: moneyAccounts.currency })
           .from(moneyAccounts)
-          .where(eq(moneyAccounts.id, id))
-          .for('update');
+          .where(eq(moneyAccounts.id, id));
         if (!account) return reply.code(404).send(accountNotFound);
         if (openingBalance && openingBalance.currency !== account.currency) {
           return reply.code(400).send(wrongCurrency);
-        }
-        if (openingDate !== undefined) {
-          const [first] = await tx
-            .select({ bookedOn: transactions.bookedOn })
-            .from(transactions)
-            .where(eq(transactions.accountId, id))
-            .orderBy(asc(transactions.bookedOn))
-            .limit(1);
-          if (first && first.bookedOn < openingDate) {
-            return reply.code(409).send({
-              code: 'EARLIER_TRANSACTIONS',
-              message: 'The account has transactions before this date',
-            });
-          }
         }
         await tx
           .update(moneyAccounts)

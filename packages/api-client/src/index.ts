@@ -176,6 +176,52 @@ export async function deleteTransaction(client: ApiClient, id: string): Promise<
   );
 }
 
+export type StatementFile =
+  paths['/imports/layout']['post']['requestBody']['content']['application/json'];
+export type StatementLayout =
+  paths['/imports/layout']['post']['responses'][200]['content']['application/json'];
+export type StatementCheck =
+  paths['/imports/review']['post']['requestBody']['content']['application/json'];
+export type StatementReview =
+  paths['/imports/review']['post']['responses'][200]['content']['application/json'];
+export type StatementColumns = StatementCheck['columns'];
+export type NewImport = paths['/imports']['post']['requestBody']['content']['application/json'];
+export type ImportList = paths['/imports']['get']['responses'][200]['content']['application/json'];
+export type Import = ImportList['imports'][number];
+
+/** POST /imports/layout: a statement's columns, and which is probably which. */
+export async function readStatementLayout(
+  client: ApiClient,
+  body: StatementFile,
+): Promise<StatementLayout> {
+  return dataOf('POST /imports/layout', await client.POST('/imports/layout', { body }));
+}
+
+/** POST /imports/review: what importing the statement would do. Changes nothing. */
+export async function reviewStatement(
+  client: ApiClient,
+  body: StatementCheck,
+): Promise<StatementReview> {
+  return dataOf('POST /imports/review', await client.POST('/imports/review', { body }));
+}
+
+export async function importStatement(client: ApiClient, body: NewImport): Promise<Import> {
+  return dataOf('POST /imports', await client.POST('/imports', { body }));
+}
+
+/** GET /imports: statements imported into the account, newest first. */
+export async function getImports(client: ApiClient, accountId: string): Promise<ImportList> {
+  return dataOf('GET /imports', await client.GET('/imports', { params: { query: { accountId } } }));
+}
+
+/** Deletes the import and every transaction it added. */
+export async function undoImport(client: ApiClient, id: string): Promise<void> {
+  assertOk(
+    'DELETE /imports/:id',
+    await client.DELETE('/imports/{id}', { params: { path: { id } } }),
+  );
+}
+
 interface Answer<T> {
   data?: T;
   error?: unknown;

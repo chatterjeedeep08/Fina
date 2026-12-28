@@ -6,10 +6,18 @@ import {
   deleteAccount,
   deleteTransaction,
   getAccounts,
+  getImports,
   getTransaction,
   getTransactions,
+  importStatement,
+  readStatementLayout,
+  reviewStatement,
+  undoImport,
   type NewAccount,
+  type NewImport,
   type NewTransaction,
+  type StatementCheck,
+  type StatementFile,
   type TransactionQuery,
 } from '@fina/api-client';
 import {
@@ -78,6 +86,7 @@ function useLedgerChange<T, R>(mutationFn: (input: T) => Promise<R>) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['accounts', userId] }),
         queryClient.invalidateQueries({ queryKey: ['transactions', userId] }),
+        queryClient.invalidateQueries({ queryKey: ['imports', userId] }),
       ]);
     },
     // Agreement may have lapsed because a text changed.
@@ -99,3 +108,23 @@ export const useSaveTransaction = (id?: string) =>
   );
 export const useDeleteTransaction = () =>
   useLedgerChange((id: string) => deleteTransaction(api, id));
+
+/** Statements imported into an account, newest first. */
+export function useImports(accountId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['imports', userId, accountId],
+    queryFn: () => getImports(api, accountId),
+    enabled: userId !== undefined,
+  });
+}
+
+// These two change nothing, but answer a file rather than an address.
+export const useReadLayout = () =>
+  useMutation({ mutationFn: (body: StatementFile) => readStatementLayout(api, body) });
+export const useReviewStatement = () =>
+  useMutation({ mutationFn: (body: StatementCheck) => reviewStatement(api, body) });
+
+export const useImportStatement = () =>
+  useLedgerChange((body: NewImport) => importStatement(api, body));
+export const useUndoImport = () => useLedgerChange((id: string) => undoImport(api, id));

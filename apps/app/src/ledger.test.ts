@@ -156,6 +156,21 @@ describe('transaction form', () => {
   });
 });
 
+test('an imported transaction from before the account starts can be changed', () => {
+  const old: Transaction = {
+    id: 't',
+    accountId: 'bank',
+    bookedOn: '2026-11-30',
+    amount: inr('-100'),
+    description: 'Rent',
+    notes: null,
+  };
+  const form = { ...startTransaction(old), description: 'November rent' };
+  expect(readTransaction(form, [bank], 'en-IN', old)).toHaveProperty('value');
+  const moved = { ...form, day: '29/11/2026' };
+  expect(readTransaction(moved, [bank], 'en-IN', old)).toHaveProperty('problem');
+});
+
 test('filters send only what was filled in', () => {
   expect(readFilters(noFilters, 'INR')).toEqual({ value: {} });
   expect(

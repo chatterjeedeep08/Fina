@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAuthDb, createDb, type DbHandle } from './client';
 import {
   consents,
+  importBatches,
   moneyAccounts,
   profiles,
   sessions,
@@ -259,6 +260,57 @@ describe('accounts and transactions', () => {
     ).rejects.toMatchObject({ cause: { code: '23503' } });
 
     expect(await withUser(app.db, userA, (tx) => tx.select().from(transactions))).toHaveLength(1);
+  });
+});
+
+describe('imports', () => {
+  test("a user cannot see, delete or add to another's", async () => {
+    const batch = (userId: string, accountId: string) => ({
+      userId,
+      accountId,
+      fileName: 'a.csv',
+      count: 1,
+      columns: {},
+    });
+    const start = (userId: string) =>
+      withUser(app.db, userId, async (tx) => {
+        const [account] = await tx
+          .insert(moneyAccounts)
+          .values({
+            userId,
+            type: 'bank',
+            name: 'Import',
+            currency: 'INR',
+            openingBalanceMinor: 0n,
+            openingDate: '2026-12-01',
+          })
+          .returning();
+        return account?.id ?? '';
+      });
+    const [accountA, accountB] = [await start(userA), await start(userB)];
+    const [mine] = await withUser(app.db, userA, (tx) =>
+      tx.insert(importBatches).values(batch(userA, accountA)).returning(),
+    );
+    await withUser(app.db, userB, async (tx) => {
+      expect(await tx.select().from(importBatches)).toEqual([]);
+      expect(await tx.delete(importBatches).returning()).toEqual([]);
+    });
+    // The foreign keys stop these: another's account, and another's import.
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(importBatches).values(batch(userB, accountA))),
+    ).rejects.toMatchObject({ cause: { code: '23503' } });
+    await expect(
+      withUser(app.db, userB, (tx) =>
+        tx.insert(transactions).values({
+          userId: userB,
+          accountId: accountB,
+          bookedOn: '2026-12-02',
+          amountMinor: 1n,
+          description: 'x',
+          importBatchId: mine?.id ?? '',
+        }),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '23503' } });
   });
 });
 

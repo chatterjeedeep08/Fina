@@ -14,6 +14,7 @@ import { loggerOptions } from './logger';
 import { accountRoutes } from './routes/accounts';
 import { consentRoutes } from './routes/consents';
 import { healthRoutes, type ReadinessCheck } from './routes/health';
+import { importRoutes } from './routes/imports';
 import { meRoutes } from './routes/me';
 import { profileRoutes } from './routes/profile';
 import { transactionRoutes } from './routes/transactions';
@@ -94,6 +95,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await app.register(profileRoutes);
     await app.register(accountRoutes);
     await app.register(transactionRoutes);
+    await app.register(importRoutes);
   }
 
   app.get('/openapi.json', { schema: { hide: true } }, () => app.swagger());

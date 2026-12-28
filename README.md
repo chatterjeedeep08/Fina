@@ -35,6 +35,12 @@ pnpm format:check
 - Fina asks Google for the email address only, and does not store Google's tokens.
 - The button is hidden on iOS and Android, which need Google clients of their own.
 
+## Importing statements
+
+Open an account and choose "Import a statement". It takes CSV and other separated text, and Excel `.xlsx`, up to 5 MB and 10,000 lines. Old Excel `.xls` files and files with a password are refused with an explanation. Banks often name plain text files `.xls`; those work.
+
+Reading files is in `apps/api/src/imports/read-file.ts`. Finding columns, dates and amounts is in `statement.ts` next to it.
+
 ## Usage analytics
 
 Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for people who turned on "Share usage analytics". It is off until `apps/app/.env` (copy `apps/app/.env.example`) has `POSTHOG_KEY`, the project token that starts with `phc_`. Restart the web app after changing it. For staging, set the repository variable `STAGING_POSTHOG_KEY`.
@@ -51,17 +57,17 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 
 ## Layout
 
-| Path                     | What                                                                                                                                                                                               |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, `/accounts`, `/transactions`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
-| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                                                    |
-| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                                                    |
-| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                                                          |
-| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                                                             |
-| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                                                 |
-| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                                                          |
-| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                                                 |
-| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                                                   |
+| Path                     | What                                                                                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, `/profile`, `/accounts`, `/transactions`, `/imports`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
+| `apps/app`               | Expo Router app: sign-in, consent and onboarding screens, then Home, Money, Chat, Settings tabs                                                                                                                |
+| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                                                                                |
+| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                                                                      |
+| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                                                                         |
+| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                                                             |
+| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                                                                      |
+| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                                                             |
+| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                                                               |
 
 ## Rules the code enforces
 
@@ -72,7 +78,9 @@ Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for
 - The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.
 - Routes that handle financial data add `requireConsent` after `app.requireUser`: 403 until the required consents are given.
 - Onboarding answers are in `profiles`, saved step by step, so the app resumes at `onboarding_step`. Settings > About you changes them later through the same `PATCH /profile`.
-- Accounts are in `money_accounts` (`accounts` belongs to Better Auth) and money owed is negative. A balance is never stored: it is the opening balance plus every transaction, added up in SQL. For that to hold, no transaction may be dated before its account's `opening_date`; the API checks this on every change.
+- Accounts are in `money_accounts` (`accounts` belongs to Better Auth) and money owed is negative. A balance is never stored: it is the opening balance plus every transaction from `opening_date` on, added up in SQL. Earlier transactions are history: they are listed, and the opening balance already includes them.
+- An imported statement is read in memory and never stored or logged. Account, card and reference numbers in descriptions and file names are cut to their last four digits before saving.
+- Importing the same statement again adds nothing: each imported transaction keeps a `dedupe_hash` of its account, date, amount and full description. Undoing an import deletes its `import_batches` row, and its transactions go with it.
 - Foreign keys are checked without row-level security. A table that refers to another user-owned table includes `user_id` in the key, as `transactions` does, or people could attach rows to someone else's.
 - The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
 - Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
