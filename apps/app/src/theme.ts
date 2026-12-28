@@ -10,6 +10,9 @@ export interface Colors {
   text: string;
   textMuted: string;
   tint: string;
+  /** Text on a tint-coloured background. */
+  onTint: string;
+  border: string;
   positive: string;
   negative: string;
 }
@@ -21,6 +24,8 @@ const palette: Record<'light' | 'dark', Colors> = {
     text: '#0F172A',
     textMuted: '#526071',
     tint: '#0F766E',
+    onTint: '#FFFFFF',
+    border: '#7B8794',
     positive: '#15803D',
     negative: '#B91C1C',
   },
@@ -30,6 +35,8 @@ const palette: Record<'light' | 'dark', Colors> = {
     text: '#E2E8F0',
     textMuted: '#94A3B8',
     tint: '#2DD4BF',
+    onTint: '#0B1120',
+    border: '#64748B',
     positive: '#4ADE80',
     negative: '#F87171',
   },
