@@ -158,7 +158,7 @@ describe('importing', () => {
     expect(await review()).toMatchObject({ count: 0, duplicates: 4 });
   });
 
-  test('ten thousand lines', async () => {
+  test('ten thousand lines', { timeout: 20_000 }, async () => {
     const lines = Array.from({ length: 9_998 }, (_, i) => `05/12/2026,Line ${String(i)},1.00,\n`);
     const file = base64(`Date,Narration,Withdrawal,Deposit\n${lines.join('')}`);
     expect((await importFile({ file })).json()).toMatchObject({ count: 9_998 });

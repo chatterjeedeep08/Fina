@@ -3,6 +3,7 @@ import { deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { endAt, pdfFile } from '../test/pdf';
 import { readRows } from './read-file';
+import { readPdf } from './read-pdf';
 
 type Placed = Parameters<typeof pdfFile>[0][number];
 
@@ -55,6 +56,38 @@ describe('tables in PDFs', () => {
       ['03/12/26', 'RENT', '5,000.00', '', '45,980.00'],
       ['', 'Closing balance', '', '', '45,980.00'],
     ]);
+  });
+
+  test('text cut every 40 letters, lines as far apart as rows, and rows cut by a page end', async () => {
+    const made = [
+      'UPI-GREEN GROCERS-GREENGROCERS@ABCDE-ABCD0000001-600000000001-MONTHLY BASKET',
+      'UPI-CORNER BAKERY-CORNERBAKERY.12345@ABCDE-ABCD0000002-600000000002-BREAD',
+      'SHORT ONE',
+      'UPI-BLUE CABS PRIVATE-BLUECABSRIDES@ABCDE-ABCD0000003-600000000003-RIDE HOME',
+      'UPI-CITY LIBRARY-LIBRARYFEES@ABCDE-ABCD0000004-600000000004-YEARLY FEE',
+    ];
+    const pages: Placed[][] = [headings(100)];
+    let y = 100;
+    made.forEach((text, i) => {
+      (text.match(/.{1,40}/g) ?? []).forEach((part, n) => {
+        y += 17;
+        // The fourth one starts on the first page and ends on the second.
+        if ((i === 3 && n === 1) || y > 400) {
+          pages.push([[30, 60, 'From : 01/12/2026 To : 31/12/2026']]);
+          y = 117;
+        }
+        const page = pages.at(-1);
+        page?.push([100, y, part.trim()]);
+        if (n === 0) page?.push([30, y, '01/12/26'], ...amounts(y, '20.00', '', '980.00'));
+      });
+    });
+    // A page that starts with a row shows where tables start.
+    pages.push([[30, 117, '02/12/26'], [100, 117, 'LAST'], ...amounts(117, '20.00', '', '960.00')]);
+    const wide = pages.map((page) =>
+      page.map(([x, at, text]): Placed => [x > 100 ? x + 80 : x, at, text]),
+    );
+    const rows = await readRows(pdfFile(...wide));
+    expect(rows.slice(1).map((row) => row[1])).toEqual([...made, 'LAST']);
   });
 
   test('a year under its day, and headings on two lines', async () => {
@@ -163,5 +196,6 @@ test('a small PDF that unpacks to far more is stopped', { timeout: 30_000 }, asy
     packed,
     Buffer.from(`\nendstream${after}`, 'latin1'),
   ]);
-  await expect(readRows(file)).rejects.toMatchObject({ code: 'FILE_TOO_LONG' });
+  // A lower limit than the real one, so the test does not hold up the others for long.
+  await expect(readPdf(file, undefined, 100)).rejects.toMatchObject({ code: 'FILE_TOO_LONG' });
 });

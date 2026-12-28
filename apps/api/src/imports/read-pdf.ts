@@ -53,7 +53,11 @@ const { url, bytes, password, maxPages, maxTexts } = workerData;
 })().then((answer) => parentPort.postMessage(answer), () => parentPort.postMessage({ problem: 'broken' }));
 `;
 
-function readTexts(bytes: Uint8Array, password: string | undefined): Promise<Answer> {
+function readTexts(
+  bytes: Uint8Array,
+  password: string | undefined,
+  maxMemoryMb: number,
+): Promise<Answer> {
   const worker = new Worker(reader, {
     eval: true,
     // Not the API's settings and keys, and nothing written to its log.
@@ -61,7 +65,7 @@ function readTexts(bytes: Uint8Array, password: string | undefined): Promise<Ans
     execArgv: [],
     stdout: true,
     stderr: true,
-    resourceLimits: { maxOldGenerationSizeMb: MAX_MEMORY_MB },
+    resourceLimits: { maxOldGenerationSizeMb: maxMemoryMb },
     workerData: {
       url: import.meta.resolve('unpdf'),
       bytes: Uint8Array.from(bytes),
@@ -77,7 +81,7 @@ function readTexts(bytes: Uint8Array, password: string | undefined): Promise<Ans
     // The thread's own limit does not count the buffers files unpack into.
     watch = setInterval(() => {
       const added = process.memoryUsage.rss() - before;
-      if (Date.now() - started > MAX_MS || added > MAX_MEMORY_MB * 1024 * 1024) {
+      if (Date.now() - started > MAX_MS || added > maxMemoryMb * 1024 * 1024) {
         resolve({ problem: 'long' });
       }
     }, WATCH_MS);
@@ -100,8 +104,12 @@ const codes = {
 } as const;
 
 /** The transactions table in a PDF statement. The password is used once and not kept. */
-export async function readPdf(bytes: Uint8Array, password?: string): Promise<string[][]> {
-  const answer = await readTexts(bytes, password);
+export async function readPdf(
+  bytes: Uint8Array,
+  password?: string,
+  maxMemoryMb = MAX_MEMORY_MB,
+): Promise<string[][]> {
+  const answer = await readTexts(bytes, password, maxMemoryMb);
   if ('problem' in answer) throw new FileProblem(codes[answer.problem]);
   // A scan is a picture of a statement.
   if (answer.pages.every((page) => page.length === 0)) throw new FileProblem('PDF_SCANNED');

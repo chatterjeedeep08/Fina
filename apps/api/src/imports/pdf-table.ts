@@ -166,19 +166,65 @@ function findColumns(headings: Piece[], rows: Line[]): Span[] {
   });
 }
 
-function toCells(lines: Line[], columns: Span[]): string[] {
-  const cells = columns.map(() => '');
+/** The text of each column, line by line. */
+const cellLines = (row: Line[], columns: Span[]): string[][] =>
+  columns.map((_, i) =>
+    row
+      .map((line) =>
+        line.pieces
+          .filter((piece) => columnOf(piece, columns) === i)
+          .map((piece) => piece.text)
+          .join(' '),
+      )
+      .filter((text) => text !== ''),
+  );
+
+/** Adds a line to those above it, with a space unless a long number was cut in two. */
+const addLine = (above: string, line: string) =>
+  above + (above === '' || (/\d$/.test(above) && /^\d/.test(line)) ? '' : ' ') + line;
+
+/**
+ * Puts lines back together when the bank cut the text every `length` letters,
+ * in the middle of words, and then wrapped each part at its spaces.
+ */
+function joinParts(lines: string[], length: number): string[] {
+  const parts: string[] = [];
+  let part = '';
   for (const line of lines) {
-    const before = [...cells];
-    for (const piece of line.pieces) {
-      const i = columnOf(piece, columns);
-      const cell = cells[i] ?? '';
-      // A long number cut in two by the end of a line.
-      const cut = cell !== '' && cell === before[i] && /\d$/.test(cell) && /^\d/.test(piece.text);
-      cells[i] = `${cell}${cut ? '' : ' '}${piece.text}`.trim();
+    if (part !== '' && part.length < length) part += ' ';
+    if (part.length >= length) {
+      parts.push(part);
+      part = '';
     }
+    part += line;
   }
-  return cells;
+  return [...parts, part];
+}
+
+/** How many letters a bank cuts a column's text into, or null when it wraps at words. */
+function cutLength(cells: string[][]): number | null {
+  const length = Math.max(0, ...cells.flat().map((line) => line.length));
+  // The same payment every month says nothing new.
+  const different = new Map(cells.map((lines) => [lines.join(' '), lines]));
+  const long = [...different].flatMap(([text, lines]) => (text.length > length ? [lines] : []));
+  // Lines wrapped at words end anywhere, so they do not all add up to one length.
+  const exact = long.filter((lines) =>
+    joinParts(lines, length)
+      .slice(0, -1)
+      .every((part) => part.length === length),
+  );
+  return long.length >= 3 && exact.length >= 0.9 * long.length ? length : null;
+}
+
+function toCells(rows: Line[][], columns: Span[]): string[][] {
+  const cells = rows.map((row) => cellLines(row, columns));
+  const lengths = columns.map((_, i) => cutLength(cells.map((row) => row[i] ?? [])));
+  return cells.map((row) =>
+    row.map((lines, i) => {
+      const length = lengths[i];
+      return length ? joinParts(lines, length).join('') : lines.reduce(addLine, '');
+    }),
+  );
 }
 
 function columnOf(piece: Piece, columns: Span[]): number {
@@ -186,6 +232,9 @@ function columnOf(piece: Piece, columns: Span[]): number {
   const away = columns.map((c) => Math.max(c.from - middle, middle - c.to, 0));
   return away.indexOf(Math.min(...away));
 }
+
+/** How far apart the lines of one row can be, in heights of a letter. */
+const MAX_SPACING = 2.5;
 
 /** Whether a line can be more of the row next to it: no amounts, and it keeps to the columns. */
 const isMore = (line: Line, columns: Span[]) =>
@@ -201,7 +250,7 @@ const isMore = (line: Line, columns: Span[]) =>
  * One row for each line with a date, with the lines around it that belong to
  * it: long descriptions wrap, and some banks centre the date beside them.
  */
-function rowsOf(lines: Line[], columns: Span[]): string[][] {
+function rowsOf(lines: Line[], columns: Span[]): Line[][] {
   const gap = (i: number) => (lines[i]?.y ?? 0) - (lines[i - 1]?.y ?? 0);
   const blocksAt = (most: number) => {
     const blocks: Line[][] = [];
@@ -238,12 +287,39 @@ function rowsOf(lines: Line[], columns: Span[]): string[][] {
       if (isDated(line) || hasMoney(line)) {
         rows.push({ y: line.y, lines: [line] });
         open = isDated(line);
-      } else if (open && last && gap(i) <= 2 * line.height && isMore(line, columns)) {
+      } else if (open && last && gap(i) <= MAX_SPACING * line.height && isMore(line, columns)) {
         last.lines.push(line);
       } else open = false;
     });
   }
-  return rows.sort((a, b) => a.y - b.y).map((row) => toCells(row.lines, columns));
+  return rows.sort((a, b) => a.y - b.y).map((row) => row.lines);
+}
+
+/** The rows of every page. One cut by the end of a page goes on at the top of the next table. */
+function joinPages(pages: Line[][], columns: Span[]): Line[][] {
+  // Without headings on every page, the table starts at the same height on most of them.
+  const tops = pages.slice(1).flatMap((lines) => lines.find(isDated)?.y ?? []);
+  const all: Line[][] = [];
+  for (const [i, lines] of pages.entries()) {
+    const rows = rowsOf(lines, columns);
+    const last = all.at(-1);
+    if (i > 0 && last?.some(isDated)) {
+      const start =
+        findHeadings(lines)?.next ??
+        lines.findIndex((line) => tops.some((top) => Math.abs(top - line.y) < 1));
+      const first = start === -1 ? [] : lines.slice(start);
+      const end = first.findIndex((line, n) => {
+        const above = first[n - 1];
+        const far = above && line.y - above.y > MAX_SPACING * line.height;
+        return far || isDated(line) || !isMore(line, columns);
+      });
+      const more = end === -1 ? first : first.slice(0, end);
+      // Beside a centred date, they are the start of this page's first row.
+      if (!more.some((line) => rows.some((row) => row.includes(line)))) last.push(...more);
+    }
+    all.push(...rows);
+  }
+  return all;
 }
 
 /**
@@ -266,7 +342,7 @@ export function readTable(pages: PdfText[][]): string[][] {
   const sure = body.flat().filter((line) => isDated(line) && hasMoney(line));
   if (sure.length === 0) return [];
   const columns = findColumns(headings, sure);
-  const rows = body.flatMap((lines) => rowsOf(lines, columns));
+  const rows = toCells(joinPages(body, columns), columns);
   const dated = rows.some((row) => row.some((cell) => parseDate(cell, 'dayFirst') !== null));
   const names = columns.map((c) => headings.find((h) => overlap(h, c) > 0)?.text ?? '');
   return dated || headings.length > 0 ? [names, ...rows] : [];
