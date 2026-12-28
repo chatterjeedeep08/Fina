@@ -183,7 +183,7 @@ test.each([
   await expect(readRows(bytes)).rejects.toMatchObject({ code });
 });
 
-test('a small PDF that unpacks to far more is stopped', { timeout: 30_000 }, async () => {
+test('a small PDF that unpacks to far more is stopped', async () => {
   const [before = '', after = ''] = Buffer.from(pdfFile([[0, 0, 'cut']]))
     .toString('latin1')
     .split(/<<\/Length \d+>>stream[\s\S]*?endstream/);
