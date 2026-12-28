@@ -136,6 +136,8 @@ jobs:
         env:
           APP_ENV: staging
           API_URL: ${{ env.STAGING_URL }}/api
+          # Optional: without it the build sends no analytics.
+          POSTHOG_KEY: ${{ vars.STAGING_POSTHOG_KEY }}
         run: pnpm --filter @fina/app export:web
 
       - name: Upload and invalidate

@@ -56,5 +56,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     appEnv,
     apiUrl: process.env.API_URL ?? API_URLS[appEnv],
+    // The project token is public. Without one, analytics is off for everyone.
+    posthogKey: process.env.POSTHOG_KEY ?? '',
+    posthogHost: process.env.POSTHOG_HOST || 'https://eu.i.posthog.com',
   },
 });

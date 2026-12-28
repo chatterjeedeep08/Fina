@@ -1,7 +1,15 @@
-import { answerProfileStep, getProfile, type Profile, type StepAnswer } from '@fina/api-client';
+import {
+  answerProfileStep,
+  getProfile,
+  type Consents,
+  type Profile,
+  type StepAnswer,
+} from '@fina/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { onboardingEvents } from './analytics';
 import { api } from './api';
 import { authClient } from './auth';
+import { track } from './track';
 
 /** The signed-in user's onboarding answers. The API refuses it before consent. */
 export function useProfile({ enabled = true }: { enabled?: boolean } = {}) {
@@ -19,7 +27,10 @@ export function useAnswerStep() {
   return useMutation({
     mutationFn: (body: StepAnswer) => answerProfileStep(api, body),
     onSuccess: (profile) => {
+      const before = queryClient.getQueryData<Profile>(['profile', userId]);
       queryClient.setQueryData<Profile>(['profile', userId], profile);
+      const consents = queryClient.getQueryData<Consents>(['consents', userId]);
+      track(userId, consents, onboardingEvents(before, profile));
     },
     // Agreement may have lapsed because a text changed.
     onError: () => queryClient.invalidateQueries({ queryKey: ['consents', userId] }),

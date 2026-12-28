@@ -35,6 +35,20 @@ pnpm format:check
 - Fina asks Google for the email address only, and does not store Google's tokens.
 - The button is hidden on iOS and Android, which need Google clients of their own.
 
+## Usage analytics
+
+Sign-up and onboarding progress goes to [PostHog](https://posthog.com), only for people who turned on "Share usage analytics". It is off until `apps/app/.env` (copy `apps/app/.env.example`) has `POSTHOG_KEY`, the project token that starts with `phc_`. Restart the web app after changing it. For staging, set the repository variable `STAGING_POSTHOG_KEY`.
+
+| Event                       | Sent when                                      |
+| --------------------------- | ---------------------------------------------- |
+| `signup_completed`          | A new account agrees on the consent screen     |
+| `onboarding_step_completed` | A step is finished the first time, with `step` |
+| `onboarding_completed`      | The last step is finished                      |
+
+- Events carry the Fina account ID and nothing about the person. `apps/app/src/analytics.ts` lists every event; keep amounts, merchants and typed text out of it.
+- There is no `signup_started`: nobody has agreed to anything at that point.
+- In a new PostHog project, turn on discarding of client IP data (Settings > Project > General).
+
 ## Layout
 
 | Path                     | What                                                                                                                                                                 |
