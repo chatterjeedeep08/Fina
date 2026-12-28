@@ -4,10 +4,10 @@ import readXlsx, {
   InvalidInputError,
   InvalidSpreadsheetError,
 } from 'read-excel-file/universal-single-thread';
+import { read, SSF, type CellObject } from 'xlsx';
 
 export const fileProblems = {
   FILE_LOCKED: 'The file has a password',
-  FILE_OLD_EXCEL: 'The file is in the old Excel format',
   FILE_TOO_LONG: 'The file has too many lines',
   FILE_NOT_READ: 'The file is not a CSV or Excel file with a table in it',
 } as const;
@@ -34,11 +34,8 @@ const startsWith = (bytes: Uint8Array, start: number[]) => start.every((b, i) =>
 export async function readRows(bytes: Uint8Array): Promise<string[][]> {
   let rows: string[][];
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) rows = await readExcel(bytes);
-  else if (startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0])) {
-    // Old Excel files, and new ones with a password, are in the same container.
-    const locked = Buffer.from(bytes).includes(Buffer.from('EncryptedPackage', 'utf16le'));
-    throw new FileProblem(locked ? 'FILE_LOCKED' : 'FILE_OLD_EXCEL');
-  } else rows = readText(bytes);
+  else if (startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0])) rows = readOldExcel(bytes);
+  else rows = readText(bytes);
   if (rows.length > MAX_FILE_LINES) throw new FileProblem('FILE_TOO_LONG');
   return rows;
 }
@@ -126,17 +123,65 @@ async function readExcel(bytes: Uint8Array): Promise<string[][]> {
     }
     throw err;
   }
-  const filled = (rows: unknown[][]) => rows.filter((r) => r.some((c) => c !== null)).length;
-  const [largest] = sheets.map((s) => s.data).sort((a, b) => filled(b) - filled(a));
-  return (largest ?? []).map((row) =>
-    row.map((cell) => {
-      if (cell === null) return '';
-      if (cell instanceof Date) {
-        return Number.isNaN(cell.getTime()) ? '' : cell.toISOString().slice(0, 10);
-      }
-      return typeof cell === 'object' ? plainNumber(cell.text) : String(cell).trim();
+  return fullest(
+    sheets.map(({ data }) =>
+      data.map((row) =>
+        row.map((cell) => {
+          if (cell === null) return '';
+          if (cell instanceof Date) {
+            return Number.isNaN(cell.getTime()) ? '' : cell.toISOString().slice(0, 10);
+          }
+          return typeof cell === 'object' ? plainNumber(cell.text) : String(cell).trim();
+        }),
+      ),
+    ),
+  );
+}
+
+/** The part of SheetJS that knows date formats. It comes without types. */
+const dates = SSF as {
+  is_date: (format: string) => boolean;
+  parse_date_code: (
+    value: number,
+    options: { date1904: boolean },
+  ) => { y: number; m: number; d: number } | null;
+};
+
+/** .xls. It is not compressed and has 65,536 rows of 256 columns at most, so it stays small. */
+function readOldExcel(bytes: Uint8Array): string[][] {
+  // A new Excel file with a password is wrapped in the old container.
+  if (Buffer.from(bytes).includes(Buffer.from('EncryptedPackage', 'utf16le'))) {
+    throw new FileProblem('FILE_LOCKED');
+  }
+  let book;
+  try {
+    book = read(bytes, { type: 'array', dense: true, cellNF: true, cellFormula: false });
+  } catch (err) {
+    const locked = err instanceof Error && /password/i.test(err.message);
+    throw new FileProblem(locked ? 'FILE_LOCKED' : 'FILE_NOT_READ');
+  }
+  const date1904 = book.Workbook?.WBProps?.date1904 === true;
+  const text = (cell: CellObject | undefined): string => {
+    if (cell?.v === undefined || cell.t === 'e') return '';
+    if (typeof cell.v !== 'number') return String(cell.v).trim();
+    if (!dates.is_date(String(cell.z ?? ''))) return plainNumber(String(cell.v));
+    const day = dates.parse_date_code(cell.v, { date1904 });
+    if (!day) return '';
+    return [day.y, day.m, day.d].map((n) => String(n).padStart(2, '0')).join('-');
+  };
+  return fullest(
+    Object.values(book.Sheets).map((sheet) => {
+      // Both levels have holes where the sheet is empty.
+      const rows = (sheet['!data'] ?? []) as ((CellObject | undefined)[] | undefined)[];
+      return Array.from(rows, (row) => Array.from(row ?? [], text));
     }),
   );
+}
+
+/** The sheet with the most lines that have something in them. */
+function fullest(sheets: string[][][]): string[][] {
+  const filled = (rows: string[][]) => rows.filter((row) => row.some(Boolean)).length;
+  return sheets.sort((a, b) => filled(b) - filled(a))[0] ?? [];
 }
 
 /** Excel writes 20.3 as 20.300000000000001, and large or small numbers as 1.5E7. */

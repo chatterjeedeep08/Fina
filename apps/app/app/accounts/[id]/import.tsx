@@ -224,7 +224,7 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
   return (
     <Page key="file">
       <Title text={`Import into ${accountTitle(account)}`} />
-      <Body text="Download a statement from your bank as CSV or Excel (.xlsx), then choose it here. You can check everything before it is added, and undo it afterwards." />
+      <Body text="Download a statement from your bank as CSV or Excel, then choose it here. You can check everything before it is added, and undo it afterwards." />
       <Body text="Fina reads the file and does not keep it. Account, card and payment reference numbers are cut to their last four digits." />
       <View>
         <Problem text={problem} />

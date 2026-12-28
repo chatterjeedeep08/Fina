@@ -37,7 +37,9 @@ pnpm format:check
 
 ## Importing statements
 
-Open an account and choose "Import a statement". It takes CSV and other separated text, and Excel `.xlsx`, up to 5 MB and 10,000 lines. Old Excel `.xls` files and files with a password are refused with an explanation. Banks often name plain text files `.xls`; those work.
+Open an account and choose "Import a statement". It takes CSV and other separated text, and Excel `.xlsx` and `.xls`, up to 5 MB and 10,000 lines. Files with a password are refused with an explanation. Banks often name plain text files `.xls`; those work.
+
+Old `.xls` files are read by SheetJS, installed from its own site because npm only has old versions with known security faults.
 
 Reading files is in `apps/api/src/imports/read-file.ts`. Finding columns, dates and amounts is in `statement.ts` next to it.
 

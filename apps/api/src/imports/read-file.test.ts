@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, test } from 'vitest';
+import { utils, write } from 'xlsx';
 import { excelFile, numberCell, textCell } from '../test/excel';
 import { parseSeparated, readRows } from './read-file';
 
@@ -66,12 +67,40 @@ describe('Excel files', () => {
   });
 });
 
-const oldExcel = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+describe('old Excel files', () => {
+  const xls = (rows: unknown[][], date1904 = false) => {
+    const book = utils.book_new(utils.aoa_to_sheet([['Notes']]), 'Notes');
+    const sheet = utils.aoa_to_sheet(rows);
+    for (const at of ['A2', 'A4']) {
+      const cell = sheet[at] as { z: string } | undefined;
+      if (cell) cell.z = 'dd/mm/yy';
+    }
+    utils.book_append_sheet(book, sheet, 'Statement');
+    book.Workbook = { ...book.Workbook, WBProps: { date1904 } };
+    return new Uint8Array(write(book, { type: 'buffer', bookType: 'biff8' }) as Buffer);
+  };
+
+  test('the fullest sheet, with dates, exact numbers, text and blank lines', async () => {
+    const rows = [['Date', 'Details', 'Out'], [46361, ' Tea ', 20.1 + 0.2], [], [46362.99, 'x', 5]];
+    expect(await readRows(xls(rows))).toEqual([
+      ['Date', 'Details', 'Out'],
+      ['2026-12-05', 'Tea', '20.3'],
+      [],
+      ['2026-12-06', 'x', '5'],
+    ]);
+  });
+
+  test('dates counted from 1904, as on old Macs', async () => {
+    expect((await readRows(xls([['Date'], [46361 - 1462]], true)))[1]).toEqual(['2026-12-05']);
+  });
+});
+
+const container = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 test.each([
-  ['FILE_OLD_EXCEL', Uint8Array.from(oldExcel)],
+  ['FILE_NOT_READ', Uint8Array.from(container)],
   [
     'FILE_LOCKED',
-    Buffer.concat([Buffer.from(oldExcel), Buffer.from('EncryptedPackage', 'utf16le')]),
+    Buffer.concat([Buffer.from(container), Buffer.from('EncryptedPackage', 'utf16le')]),
   ],
   ['FILE_NOT_READ', strToU8('%PDF-1.7')],
   ['FILE_NOT_READ', strToU8('<html><table></table></html>')],

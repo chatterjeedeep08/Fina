@@ -84,8 +84,6 @@ export function importErrorText(error: Error): string {
   switch (code) {
     case 'FILE_LOCKED':
       return 'This file has a password. Open it in Excel, save a copy without the password, and choose the copy.';
-    case 'FILE_OLD_EXCEL':
-      return 'This is an old Excel file (.xls). Open it in Excel or Google Sheets, save it as .xlsx or CSV, and choose that file.';
     case 'FILE_TOO_LONG':
       return 'This file is too long. Download a shorter period from your bank.';
     case 'FILE_NOT_READ':
