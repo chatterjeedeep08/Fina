@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuthOptions } from './auth/auth';
 import { registerAuth } from './auth/plugin';
 import { loggerOptions } from './logger';
+import { consentRoutes } from './routes/consents';
 import { healthRoutes, type ReadinessCheck } from './routes/health';
 import { meRoutes } from './routes/me';
 
@@ -86,6 +87,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   if (opts.auth) {
     registerAuth(app, opts.auth);
     await app.register(meRoutes);
+    await app.register(consentRoutes);
   }
 
   app.get('/openapi.json', { schema: { hide: true } }, () => app.swagger());

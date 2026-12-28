@@ -27,6 +27,7 @@
     "@fastify/cors": "11.4.3",
     "@fastify/swagger": "9.10.0",
     "@fina/db": "workspace:*",
+    "@fina/jurisdictions": "workspace:*",
     "@sentry/node": "11.28.0",
     "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",

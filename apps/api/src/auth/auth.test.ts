@@ -5,10 +5,11 @@ import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { buildApp } from '../app';
 import { appUrl } from '../test/env';
-import type { AuthOptions } from './auth';
+import { keyedHash, type AuthOptions } from './auth';
 import type { CodeMessage } from './send-code';
 
 const WEB = 'http://localhost:8081';
+const SECRET = 'test-secret-test-secret-test-secret';
 const { users, sessions, verifications, codeSendLimits } = schema;
 
 let main: DbHandle;
@@ -21,7 +22,7 @@ const emails: string[] = [];
 const authOptions = (): AuthOptions => ({
   db: main.db,
   authDb: auth.db,
-  secret: 'test-secret-test-secret-test-secret',
+  secret: SECRET,
   publicUrl: 'http://localhost:3000',
   trustedOrigins: [WEB, 'fina://'],
   dataRegion: 'in',
@@ -144,8 +145,14 @@ describe('signing in with a code', () => {
 
   test('an expired code is refused', async () => {
     await askForCode();
-    // Files run in parallel but nothing else in this suite has a code pending.
-    await auth.db.update(verifications).set({ expiresAt: sql`now() - interval '1 second'` });
+    // Only this address: other test files have codes pending at the same time.
+    const identifier = keyedHash(SECRET, 'identifier', `sign-in-otp-${email}`);
+    const expired = await auth.db
+      .update(verifications)
+      .set({ expiresAt: sql`now() - interval '1 second'` })
+      .where(eq(verifications.identifier, identifier))
+      .returning();
+    expect(expired).toHaveLength(1);
     const res = await enterCode(lastCode());
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ code: 'OTP_EXPIRED' });

@@ -45,3 +45,26 @@ export async function getMe(client: ApiClient): Promise<Me> {
   }
   return data;
 }
+
+export type Consents = paths['/consents']['get']['responses'][200]['content']['application/json'];
+export type ConsentItem = Consents['items'][number];
+export type ConsentDecisions =
+  paths['/consents']['post']['requestBody']['content']['application/json'];
+
+/** GET /consents: what the signed-in user is asked to agree to, and their answers. */
+export async function getConsents(client: ApiClient): Promise<Consents> {
+  const { data, error, response } = await client.GET('/consents');
+  if (data === undefined) {
+    throw new Error(`GET /consents failed with ${String(response.status)}`, { cause: error });
+  }
+  return data;
+}
+
+/** POST /consents. Returns every item as it now stands. */
+export async function recordConsents(client: ApiClient, body: ConsentDecisions): Promise<Consents> {
+  const { data, error, response } = await client.POST('/consents', { body });
+  if (data === undefined) {
+    throw new Error(`POST /consents failed with ${String(response.status)}`, { cause: error });
+  }
+  return data;
+}
