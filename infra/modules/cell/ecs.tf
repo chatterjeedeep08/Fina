@@ -63,15 +63,19 @@ resource "aws_ecs_task_definition" "api" {
   }
   container_definitions = jsonencode([
     {
-      name                   = "api"
-      image                  = local.image
-      essential              = true
-      cpu                    = var.container_cpu
-      memory                 = var.container_memory
-      command                = ["node", "--enable-source-maps", "dist/server.js"]
-      portMappings           = [{ containerPort = 3000, protocol = "tcp" }]
-      environment            = local.common_env
-      secrets                = local.app_secrets
+      name         = "api"
+      image        = local.image
+      essential    = true
+      cpu          = var.container_cpu
+      memory       = var.container_memory
+      command      = ["node", "--enable-source-maps", "dist/server.js"]
+      portMappings = [{ containerPort = 3000, protocol = "tcp" }]
+      environment = concat(local.common_env, [
+        { name = "API_PUBLIC_URL", value = "https://${var.web_hostname}/api" },
+      ])
+      secrets = concat(local.app_secrets, [
+        { name = "AUTH_SECRET", valueFrom = aws_secretsmanager_secret.auth.arn },
+      ])
       logConfiguration       = local.log_config.api
       readonlyRootFilesystem = true
     },

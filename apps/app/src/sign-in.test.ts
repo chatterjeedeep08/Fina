@@ -1,0 +1,25 @@
+import { expect, test } from 'vitest';
+import { cleanCode, looksLikeEmail, signInErrorText } from './sign-in';
+
+test('looksLikeEmail catches typos without being strict', () => {
+  expect(looksLikeEmail(' a.b+c@example.co.in ')).toBe(true);
+  for (const bad of ['', 'a', 'a@b', 'a b@c.in', '@c.in']) expect(looksLikeEmail(bad)).toBe(false);
+});
+
+test('cleanCode accepts pasted codes with spaces', () => {
+  expect(cleanCode('123 456')).toBe('123456');
+  expect(cleanCode('12a3')).toBe('123');
+  expect(cleanCode('1234567')).toBe('123456');
+});
+
+test('signInErrorText says what to do next', () => {
+  expect(signInErrorText({ status: 400, code: 'INVALID_OTP' })).toMatch(/not right/);
+  expect(signInErrorText({ status: 429, code: 'TOO_MANY_CODES', retryAfterSeconds: 61 })).toMatch(
+    /in 2 minutes/,
+  );
+  expect(signInErrorText({ status: 429, code: 'TOO_MANY_CODES', retryAfterSeconds: 5 })).toMatch(
+    /in 1 minute\./,
+  );
+  expect(signInErrorText({ status: 0 })).toMatch(/Cannot reach/);
+  expect(signInErrorText({ status: 500 })).toMatch(/went wrong/);
+});

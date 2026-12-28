@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createDb, type DbHandle } from './client';
-import { userSettings, users } from './schema';
+import { createAuthDb, createDb, type DbHandle } from './client';
+import { sessions, userSettings, users } from './schema';
 import { appUrl } from './test/env';
 import { withUser, type Tx } from './with-user';
 
 let app: DbHandle;
+let auth: DbHandle;
 
 async function createUser(tx: Tx, id: string): Promise<void> {
   await tx.insert(users).values({
@@ -24,11 +25,14 @@ const userB = randomUUID();
 beforeAll(async () => {
   // One connection, so every test reuses the same pooled session.
   app = createDb(appUrl, { max: 1 });
+  auth = createAuthDb(appUrl, { max: 1 });
   await withUser(app.db, userA, (tx) => createUser(tx, userA));
   await withUser(app.db, userB, (tx) => createUser(tx, userB));
 });
 
 afterAll(async () => {
+  await auth.db.delete(users).where(inArray(users.id, [userA, userB]));
+  await auth.close();
   await app.close();
 });
 
@@ -143,6 +147,33 @@ describe('connected as fina_app', () => {
       withUser(app.db, "x'; drop table users; --", () => Promise.resolve()),
     ).rejects.toThrow(TypeError);
   });
+});
+
+describe('sign-in tables', () => {
+  test('only the sign-in pool sees sessions, not even the user who owns one', async () => {
+    await auth.db
+      .insert(sessions)
+      .values({ userId: userA, token: randomUUID(), expiresAt: new Date(Date.now() + 60_000) });
+    const own = await auth.db.select().from(sessions).where(eq(sessions.userId, userA));
+    expect(own).toHaveLength(1);
+    expect(await withUser(app.db, userA, (tx) => tx.select().from(sessions))).toEqual([]);
+    await expect(
+      withUser(app.db, userA, (tx) =>
+        tx.insert(sessions).values({ userId: userA, token: randomUUID(), expiresAt: new Date() }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  test.each(['verifications', 'code_send_limits'])(
+    '%s has row-level security enabled and forced',
+    async (table) => {
+      const { rows } = await app.pool.query(
+        'select relrowsecurity, relforcerowsecurity from pg_class where oid = $1::regclass',
+        [table],
+      );
+      expect(rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+    },
+  );
 });
 
 function pg_ident(name: string): string {

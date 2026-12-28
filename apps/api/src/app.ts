@@ -8,14 +8,19 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { randomUUID } from 'node:crypto';
+import type { AuthOptions } from './auth/auth';
+import { registerAuth } from './auth/plugin';
 import { loggerOptions } from './logger';
 import { healthRoutes, type ReadinessCheck } from './routes/health';
+import { meRoutes } from './routes/me';
 
 export interface AppOptions {
   version: string;
   commit: string;
   /** Resolves when the database is reachable as fina_app; rejects otherwise. */
   checkDatabase: ReadinessCheck;
+  /** Sign-in and every signed-in route. Without it the app only serves health checks. */
+  auth?: AuthOptions;
   logLevel?: string;
   /** Browser origins allowed by CORS. Staging and production serve the web app same-origin. */
   corsOrigins?: string[];
@@ -24,10 +29,12 @@ export interface AppOptions {
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
+  const logging = loggerOptions(opts.logLevel ?? 'info');
   const app = Fastify({
     logger: {
-      ...loggerOptions(opts.logLevel ?? 'info'),
+      ...logging,
       serializers: {
+        ...logging.serializers,
         // Path only: query strings can carry user data, and client IPs are
         // personal data we have no use for in logs.
         req: (req: { method: string; url: string }) => ({
@@ -57,6 +64,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await app.register(cors, {
       origin: opts.corsOrigins,
       methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      // The web app's session is a cookie.
+      credentials: true,
     });
   }
 
@@ -73,6 +82,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     commit: opts.commit,
     checkDatabase: opts.checkDatabase,
   });
+
+  if (opts.auth) {
+    registerAuth(app, opts.auth);
+    await app.register(meRoutes);
+  }
 
   app.get('/openapi.json', { schema: { hide: true } }, () => app.swagger());
 
