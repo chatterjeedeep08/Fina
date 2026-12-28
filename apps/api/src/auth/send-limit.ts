@@ -7,17 +7,23 @@ const { codeSendLimits } = schema;
 const windowLength = sql.raw(`interval '${String(WINDOW_MINUTES)} minutes'`);
 const expired = sql`${codeSendLimits.windowStart} <= now() - ${windowLength}`;
 
+export interface SendTicket {
+  allowed: boolean;
+  /** Seconds until the next send is possible. Unset while some are left. */
+  wait?: number;
+}
+
 /**
- * Counts one send for this address. Returns undefined when it is allowed, or
- * the seconds to wait when the address already had its three this window. The
- * count and the check are one statement, so parallel requests cannot slip by.
+ * Counts one send for this address, and refuses it when the address already
+ * had its three this window. The count and the check are one statement, so
+ * parallel requests cannot slip by.
  */
-export async function takeSend(authDb: Database, emailHash: string): Promise<number | undefined> {
+export async function takeSend(authDb: Database, emailHash: string): Promise<SendTicket> {
   await authDb
     .delete(codeSendLimits)
     .where(lt(codeSendLimits.windowStart, sql`now() - interval '1 day'`));
 
-  const taken = await authDb
+  const [row] = await authDb
     .insert(codeSendLimits)
     .values({ emailHash, sends: 1 })
     .onConflictDoUpdate({
@@ -29,10 +35,10 @@ export async function takeSend(authDb: Database, emailHash: string): Promise<num
       setWhere: sql`${expired} or ${codeSendLimits.sends} < ${MAX_SENDS}`,
     })
     .returning({ sends: codeSendLimits.sends });
-  if (taken.length > 0) return undefined;
+  if (row && row.sends < MAX_SENDS) return { allowed: true };
 
   const { rows } = await authDb.execute<{ wait: number }>(sql`
     select ceil(extract(epoch from ${codeSendLimits.windowStart} + ${windowLength} - now()))::int as wait
     from ${codeSendLimits} where ${codeSendLimits.emailHash} = ${emailHash}`);
-  return Math.max(1, rows[0]?.wait ?? 1);
+  return { allowed: row !== undefined, wait: Math.max(1, rows[0]?.wait ?? 1) };
 }

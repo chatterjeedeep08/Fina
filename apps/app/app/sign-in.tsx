@@ -1,3 +1,4 @@
+import type { SendCodeResult } from '@fina/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -12,8 +13,17 @@ import {
 import googleLogo from '../assets/images/google-g.png';
 import { authClient } from '../src/auth';
 import { Button, Field } from '../src/controls';
-import { cleanCode, googleReturnText, looksLikeEmail, signInErrorText } from '../src/sign-in';
+import {
+  cleanCode,
+  closesCode,
+  googleReturnText,
+  inMinutes,
+  looksLikeEmail,
+  signInErrorText,
+  type SignInError,
+} from '../src/sign-in';
 import { fontSize, space, useTheme } from '../src/theme';
+import { useCountdown } from '../src/use-countdown';
 
 // Phones need their own Google client; see the README.
 const hasGoogle = Platform.OS === 'web';
@@ -27,6 +37,10 @@ export default function SignIn() {
   const { error: returned } = useLocalSearchParams<{ error?: string }>();
   const [error, setError] = useState(() => googleReturnText(returned));
   const [resent, setResent] = useState(false);
+  const [wrongTries, setWrongTries] = useState(0);
+  // The code is used up: only a new one helps.
+  const [closed, setClosed] = useState(false);
+  const [sendWait, startSendWait] = useCountdown();
 
   const address = email.trim();
 
@@ -68,19 +82,29 @@ export default function SignIn() {
     setResent(false);
     const result = await authClient.emailOtp
       .sendVerificationOtp({ email: address, type: 'sign-in' })
-      .catch(() => ({ error: {} }));
+      .catch(() => ({ data: null, error: {} }));
     setBusy(null);
     if (result.error) {
-      setError(signInErrorText(result.error));
+      const failure: SignInError = result.error;
+      if (again && failure.code === 'TOO_MANY_CODES') {
+        // The line under the greyed-out button says how long to wait.
+        startSendWait(failure.retryAfterSeconds ?? 900);
+        return;
+      }
+      setError(signInErrorText(failure));
       return;
     }
+    const sent: SendCodeResult | null = result.data;
+    startSendWait(sent?.nextSendInSeconds ?? 0);
+    setWrongTries(0);
+    setClosed(false);
     setCode('');
     setResent(again);
     setStep('code');
   }
 
   async function checkCode(value: string) {
-    if (busy) return;
+    if (busy || closed) return;
     if (value.length !== 6) {
       setError('Enter the 6 digits from the email.');
       return;
@@ -94,10 +118,16 @@ export default function SignIn() {
     // On success the session updates and the root layout leaves this screen.
     setBusy(null);
     if (result.error) {
+      const failure: SignInError = result.error;
+      const wrong = failure.code === 'INVALID_OTP' ? wrongTries + 1 : wrongTries;
       setCode('');
-      setError(signInErrorText(result.error));
+      setWrongTries(wrong);
+      if (closesCode(failure, wrong)) setClosed(true);
+      else setError(signInErrorText(failure));
     }
   }
+
+  const problem = error ?? (closed ? signInErrorText({ code: 'TOO_MANY_ATTEMPTS' }) : null);
 
   return (
     <KeyboardAvoidingView
@@ -141,6 +171,7 @@ export default function SignIn() {
                 if (next.length === 6 && next !== code) void checkCode(next);
               }}
               onSubmitEditing={() => void checkCode(code)}
+              editable={!closed}
               autoComplete="one-time-code"
               autoFocus
               inputMode="numeric"
@@ -150,9 +181,9 @@ export default function SignIn() {
 
           <Text
             accessibilityLiveRegion="polite"
-            style={[styles.message, { color: error ? colors.negative : colors.positive }]}
+            style={[styles.message, { color: problem ? colors.negative : colors.positive }]}
           >
-            {error ?? (resent ? 'New code sent.' : '')}
+            {problem ?? (resent ? 'New code sent.' : '')}
           </Text>
 
           {step === 'email' ? (
@@ -181,22 +212,28 @@ export default function SignIn() {
               <Button
                 label="Sign in"
                 busy={busy === 'check'}
-                disabled={busy !== null}
+                disabled={busy !== null || closed}
                 onPress={() => void checkCode(code)}
               />
               <Button
                 quiet
                 label="Send a new code"
                 busy={busy === 'send'}
-                disabled={busy !== null}
+                disabled={busy !== null || sendWait > 0}
                 onPress={() => void sendCode(true)}
               />
+              {sendWait > 0 && (
+                <Text style={[styles.wait, { color: colors.textMuted }]}>
+                  {`You can send another code in ${inMinutes(sendWait)}.`}
+                </Text>
+              )}
               <Button
                 quiet
                 label="Use a different email"
                 disabled={busy !== null}
                 onPress={() => {
                   setStep('email');
+                  setClosed(false);
                   setCode('');
                   setError(null);
                   setResent(false);
@@ -217,6 +254,7 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.xl, fontWeight: '700', marginBottom: space.sm },
   lead: { fontSize: fontSize.md, lineHeight: 24, marginBottom: space.lg },
   or: { fontSize: fontSize.sm, textAlign: 'center', marginVertical: space.md },
+  wait: { fontSize: fontSize.sm, lineHeight: 20, textAlign: 'center' },
   logo: { width: 20, height: 20 },
   message: { fontSize: fontSize.sm, lineHeight: 20, minHeight: 20, marginVertical: space.sm },
 });

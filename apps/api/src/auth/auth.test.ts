@@ -187,6 +187,17 @@ describe('signing in with a code', () => {
     expect((await askForCode()).statusCode).toBe(200);
   });
 
+  test('the third code says how long until the next one', async () => {
+    expect((await askForCode()).json()).toEqual({ success: true });
+    expect((await askForCode()).json()).toEqual({ success: true });
+    const third = await askForCode();
+    expect(third.statusCode).toBe(200);
+    const { nextSendInSeconds } = third.json<{ nextSendInSeconds: number }>();
+    expect(nextSendInSeconds).toBeGreaterThan(14 * 60);
+    expect(nextSendInSeconds).toBeLessThanOrEqual(15 * 60);
+    expect((await enterCode(lastCode())).statusCode).toBe(200);
+  });
+
   test('malformed input is refused before anything is sent or checked', async () => {
     expect((await askForCode('not-an-email')).statusCode).toBe(400);
     expect((await enterCode('12345')).statusCode).toBe(400);
