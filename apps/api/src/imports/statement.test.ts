@@ -43,6 +43,7 @@ describe('amounts', () => {
     ['+500', 50000n, 'in'],
     ['1,234.00 Dr', 123400n, 'out'],
     ['1,234.00Cr.', 123400n, 'in'],
+    ['1,234.00(Dr)', 123400n, 'out'],
     ['1.234,56', 123456n, null],
     ['12,50', 1250n, null],
     ['1,234', 123400n, null],
@@ -97,6 +98,17 @@ describe('which column is which', () => {
     ],
   ])('%s', (headings, expected) => {
     expect(guess(headings.split(','))).toMatchObject(expected);
+  });
+
+  test('one column with both names is one column', () => {
+    expect(guess(['Date', 'Narration', 'Withdrawal (Dr)/ Deposit (Cr)', 'Balance']).amount).toEqual(
+      {
+        kind: 'one',
+        column: 2,
+        direction: null,
+        plain: 'in',
+      },
+    );
   });
 
   test('a card, where plain amounts are purchases', () => {

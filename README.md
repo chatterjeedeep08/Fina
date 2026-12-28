@@ -37,7 +37,9 @@ pnpm format:check
 
 ## Importing statements
 
-Open an account and choose "Import a statement". It takes CSV and other separated text, and Excel `.xlsx` and `.xls`, up to 5 MB and 10,000 lines. Files with a password are refused with an explanation. Banks often name plain text files `.xls`; those work.
+Open an account and choose "Import a statement". It takes PDF, Excel `.xlsx` and `.xls`, and CSV or other separated text, up to 5 MB and 10,000 lines. A PDF with a password is opened with the password the person enters, which is not kept. Excel files with a password, and scanned PDFs, are refused with an explanation. Banks often name plain text files `.xls`; those work.
+
+A PDF holds text at places on a page and no table. `pdf-table.ts` works out the rows and columns from those places, and the rest is the same as for other files. `read-pdf.ts` gets the text in a separate thread, which is stopped after 20 seconds or 600 MB.
 
 Old `.xls` files are read by SheetJS, installed from its own site because npm only has old versions with known security faults.
 

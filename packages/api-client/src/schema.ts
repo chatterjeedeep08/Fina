@@ -1656,6 +1656,7 @@ export interface operations {
           /** Format: uuid */
           accountId: string;
           file: string;
+          password?: string;
         };
       };
     };
@@ -1786,6 +1787,7 @@ export interface operations {
           /** Format: uuid */
           accountId: string;
           file: string;
+          password?: string;
           columns: {
             date: number;
             /** @enum {string} */
@@ -2011,6 +2013,7 @@ export interface operations {
           /** Format: uuid */
           accountId: string;
           file: string;
+          password?: string;
           columns: {
             date: number;
             /** @enum {string} */
