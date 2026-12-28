@@ -56,3 +56,20 @@ resource "aws_secretsmanager_secret_version" "sentry_dsn" {
   secret_id     = aws_secretsmanager_secret.sentry_dsn.id
   secret_string = var.sentry_dsn
 }
+
+# Signs session cookies. Changing it signs everyone out.
+resource "random_password" "auth" {
+  length  = 48
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "auth" {
+  name                    = "${local.name}/auth-secret"
+  description             = "Session signing key: api only"
+  recovery_window_in_days = 7
+}
+
+resource "aws_secretsmanager_secret_version" "auth" {
+  secret_id     = aws_secretsmanager_secret.auth.id
+  secret_string = random_password.auth.result
+}

@@ -32,6 +32,7 @@ data "aws_iam_policy_document" "execution_secrets" {
       aws_secretsmanager_secret.db_app.arn,
       aws_secretsmanager_secret.db_owner.arn,
       aws_secretsmanager_secret.sentry_dsn.arn,
+      aws_secretsmanager_secret.auth.arn,
       aws_db_instance.this.master_user_secret[0].secret_arn,
     ]
   }
