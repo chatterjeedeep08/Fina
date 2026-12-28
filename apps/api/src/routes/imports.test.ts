@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { startTestApi, type TestApi, type TestUser } from '../test/api';
 
@@ -165,6 +166,29 @@ describe('importing', () => {
   });
 });
 
+describe('a PDF with a password', () => {
+  const file = readFileSync(new URL('../test/locked-statement.pdf', import.meta.url)).toString(
+    'base64',
+  );
+
+  test('is asked for its password, then imported like any other file', async () => {
+    const shut = await call('POST', '/imports/layout', { accountId, file });
+    expect([shut.statusCode, shut.json()]).toMatchObject([422, { code: 'PDF_LOCKED' }]);
+
+    const open = { accountId, file, password: 'test1234' };
+    const layout = await call('POST', '/imports/layout', open);
+    const { guess } = layout.json<{ guess: object }>();
+    expect(await review({ ...open, columns: guess })).toMatchObject({
+      count: 6,
+      moneyIn: inr('8500000'),
+      moneyOut: inr('-390790'),
+      unreadCount: 0,
+    });
+    expect((await importFile({ ...open, columns: guess })).statusCode).toBe(201);
+    expect(await review({ ...open, columns: guess })).toMatchObject({ count: 0, duplicates: 6 });
+  });
+});
+
 describe('undoing', () => {
   const imports = async () =>
     (await call('GET', `/imports?accountId=${accountId}`)).json<{ imports: { id: string }[] }>()
@@ -204,6 +228,7 @@ describe('undoing', () => {
 describe('refusals', () => {
   test.each([
     ['%PDF-1.7', 'FILE_NOT_READ'],
+    ['<html></html>', 'FILE_NOT_READ'],
     ['just some words', 'FILE_NOT_READ'],
     ['a,b,c\n'.repeat(10_001), 'FILE_TOO_LONG'],
   ])('a file that cannot be read: %.10s', async (text, code) => {

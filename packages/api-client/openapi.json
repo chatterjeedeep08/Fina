@@ -3979,6 +3979,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 6990508
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   }
                 },
                 "required": ["accountId", "file"]
@@ -4268,6 +4273,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 6990508
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "columns": {
                     "type": "object",
@@ -4655,6 +4665,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 6990508
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "columns": {
                     "type": "object",

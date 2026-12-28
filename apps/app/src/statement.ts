@@ -79,6 +79,12 @@ export const unreadReason: Record<StatementReview['unread'][number]['reason'], s
   future: 'The date is in the future',
 };
 
+/** Whether the file needs a password, or another one. */
+export function needsPassword(error: Error): boolean {
+  const { code } = (error.cause ?? {}) as { code?: string };
+  return code === 'PDF_LOCKED' || code === 'PDF_WRONG_PASSWORD';
+}
+
 export function importErrorText(error: Error): string {
   const { code } = (error.cause ?? {}) as { code?: string };
   switch (code) {
@@ -87,7 +93,13 @@ export function importErrorText(error: Error): string {
     case 'FILE_TOO_LONG':
       return 'This file is too long. Download a shorter period from your bank.';
     case 'FILE_NOT_READ':
-      return 'Fina could not find a table in this file. Choose a CSV or Excel statement from your bank.';
+      return 'Fina could not find a table in this file. Choose a statement from your bank, as PDF, Excel or CSV.';
+    case 'PDF_LOCKED':
+      return 'Enter the password for this PDF.';
+    case 'PDF_WRONG_PASSWORD':
+      return 'That password does not open this PDF. Check capital letters and try again.';
+    case 'PDF_SCANNED':
+      return 'This PDF is a scan or photo, which Fina cannot read. Download the statement from your bank instead.';
     case 'FST_ERR_CTP_BODY_TOO_LARGE':
       return tooBig;
     case 'NOTHING_TO_IMPORT':

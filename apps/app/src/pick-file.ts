@@ -11,8 +11,9 @@ export interface PickedFile {
 /** By ending for browsers, by type for phones. Banks and phones label CSV files in many ways. */
 const TYPES =
   Platform.OS === 'web'
-    ? ['.csv', '.txt', '.tsv', '.xlsx', '.xls']
+    ? ['.csv', '.txt', '.tsv', '.xlsx', '.xls', '.pdf']
     : [
+        'application/pdf',
         'text/*',
         'application/csv',
         'application/vnd.ms-excel',

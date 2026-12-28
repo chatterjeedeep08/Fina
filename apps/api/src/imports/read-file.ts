@@ -5,19 +5,8 @@ import readXlsx, {
   InvalidSpreadsheetError,
 } from 'read-excel-file/universal-single-thread';
 import { read, SSF, type CellObject } from 'xlsx';
-
-export const fileProblems = {
-  FILE_LOCKED: 'The file has a password',
-  FILE_TOO_LONG: 'The file has too many lines',
-  FILE_NOT_READ: 'The file is not a CSV or Excel file with a table in it',
-} as const;
-
-/** A file that cannot be imported. The message never quotes the file. */
-export class FileProblem extends Error {
-  constructor(readonly code: keyof typeof fileProblems) {
-    super(fileProblems[code]);
-  }
-}
+import { FileProblem } from './problem';
+import { readPdf } from './read-pdf';
 
 /** Columns past this are ignored in text and refused in Excel files. */
 const MAX_COLUMNS = 200;
@@ -27,18 +16,23 @@ const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
 const startsWith = (bytes: Uint8Array, start: number[]) => start.every((b, i) => bytes[i] === b);
 
 /**
- * The lines of a CSV or Excel file, as text. Blank lines are kept, so a
+ * The lines of a CSV, Excel or PDF file, as text. Blank lines are kept, so a
  * line's position is its row number in a spreadsheet. Banks name text files
  * .xls, so the name is not looked at.
  */
-export async function readRows(bytes: Uint8Array): Promise<string[][]> {
+export async function readRows(bytes: Uint8Array, password?: string): Promise<string[][]> {
   let rows: string[][];
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) rows = await readExcel(bytes);
   else if (startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0])) rows = readOldExcel(bytes);
+  else if (isPdf(bytes)) rows = await readPdf(bytes, password);
   else rows = readText(bytes);
   if (rows.length > MAX_FILE_LINES) throw new FileProblem('FILE_TOO_LONG');
   return rows;
 }
+
+/** The mark may have a few other bytes before it. */
+const isPdf = (bytes: Uint8Array) =>
+  Buffer.from(bytes.subarray(0, 1024)).toString('latin1').includes('%PDF-');
 
 function decode(bytes: Uint8Array): string {
   if (startsWith(bytes, [0xff, 0xfe])) return new TextDecoder('utf-16le').decode(bytes);
@@ -51,8 +45,8 @@ function decode(bytes: Uint8Array): string {
 
 function readText(bytes: Uint8Array): string[][] {
   const text = decode(bytes);
-  // Web pages, PDFs and other files that are not plain text.
-  if (/^\s*<|^%PDF/.test(text) || text.includes('\0')) throw new FileProblem('FILE_NOT_READ');
+  // Web pages and other files that are not plain text.
+  if (/^\s*</.test(text) || text.includes('\0')) throw new FileProblem('FILE_NOT_READ');
   return parseSeparated(text, separatorOf(text)).map((row) => row.slice(0, MAX_COLUMNS));
 }
 

@@ -62,7 +62,7 @@ export function parseAmount(text: string, currency: CurrencyCode): Amount | null
     .replace(/₹|€|\$|rs\.?|inr|eur|usd/gi, '');
   if (s === '' || /^-+$/.test(s)) return null;
   let says: Amount['says'] = null;
-  const mark = /(?<=\d\)?)(dr|cr|d|c)\.?$/i.exec(s) ?? /^(dr|cr)\.?(?=\d)/i.exec(s);
+  const mark = /(?<=\d\)?)\(?(dr|cr|d|c)\.?\)?$/i.exec(s) ?? /^(dr|cr)\.?(?=\d)/i.exec(s);
   if (mark) {
     says = sideOf(mark[1] ?? '');
     s = s.replace(mark[0], '');
@@ -210,7 +210,10 @@ function guessFromHeadings(cells: string[], card: boolean): Omit<Guess, 'dateOrd
   const money = (n: string) => !heading.notAmount.test(n) && !heading.direction.test(n);
   const out = find((n) => money(n) && heading.out.test(n) && !heading.in.test(n));
   const into = find((n) => money(n) && heading.in.test(n) && !heading.out.test(n));
-  const column = find((n) => money(n) && heading.amount.test(n));
+  const column =
+    find((n) => money(n) && heading.amount.test(n)) ??
+    // "Withdrawal (Dr)/ Deposit (Cr)"
+    find((n) => money(n) && heading.out.test(n) && heading.in.test(n));
   return {
     date:
       find((n) => heading.date.test(n) && !heading.valueDate.test(n)) ??
@@ -231,6 +234,12 @@ function guessFromHeadings(cells: string[], card: boolean): Omit<Guess, 'dateOrd
   };
 }
 
+/** Whether these are the headings of a table of transactions. */
+export function headingsFit(cells: string[]): boolean {
+  const { date, amount } = guessFromHeadings(cells, false);
+  return date !== null && amount !== null;
+}
+
 /**
  * The file's columns with examples, and a first guess at which is which.
  * `signature` is the same for every file with these headings.
@@ -239,10 +248,7 @@ export function readLayout(
   rows: string[][],
   { card }: { card: boolean },
 ): Layout & { signature: string | null } {
-  const headingAt = rows.findIndex((row) => {
-    const { date, amount } = guessFromHeadings(row, card);
-    return date !== null && amount !== null;
-  });
+  const headingAt = rows.findIndex(headingsFit);
   const headings = rows[headingAt] ?? [];
   const body = rows.slice(headingAt + 1);
 

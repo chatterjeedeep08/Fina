@@ -102,7 +102,6 @@ test.each([
     'FILE_LOCKED',
     Buffer.concat([Buffer.from(container), Buffer.from('EncryptedPackage', 'utf16le')]),
   ],
-  ['FILE_NOT_READ', strToU8('%PDF-1.7')],
   ['FILE_NOT_READ', strToU8('<html><table></table></html>')],
   ['FILE_NOT_READ', Uint8Array.from([0x50, 0x4b, 3, 4, 9, 9])],
   ['FILE_NOT_READ', zipSync({ 'word/document.xml': strToU8('<a/>') })],

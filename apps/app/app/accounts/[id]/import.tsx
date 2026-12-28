@@ -9,13 +9,14 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ColumnPicker } from '../../../src/ColumnPicker';
-import { Button, Checkbox, Choices, DeleteButton } from '../../../src/controls';
+import { Button, Checkbox, Choices, DeleteButton, Field } from '../../../src/controls';
 import { showDay } from '../../../src/day';
 import { accountTitle, amountText, isDebt, unsortedText } from '../../../src/ledger';
 import { Loading, Page, Problem } from '../../../src/Page';
 import { pickFile, type PickedFile } from '../../../src/pick-file';
 import {
   importErrorText,
+  needsPassword,
   period,
   readColumns,
   reviewNotes,
@@ -48,6 +49,7 @@ export default function ImportStatement() {
 
 type Step =
   | { at: 'file' }
+  | { at: 'password' }
   | { at: 'columns' }
   | { at: 'review'; columns: StatementColumns; review: StatementReview }
   | { at: 'done'; added: Import };
@@ -55,6 +57,7 @@ type Step =
 function Steps({ account, locale }: { account: Account; locale: string }) {
   const [step, setStep] = useState<Step>({ at: 'file' });
   const [file, setFile] = useState<PickedFile>();
+  const [password, setPassword] = useState('');
   const [layout, setLayout] = useState<StatementLayout>();
   const [form, setForm] = useState<ColumnsForm>();
   const [includeMatches, setIncludeMatches] = useState(false);
@@ -81,19 +84,27 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
       setProblem('This file is empty.');
       return;
     }
-    const chosen = picked;
+    setFile(picked);
+    setPassword('');
+    open(picked, '');
+  }
+
+  function open(chosen: PickedFile, secret: string) {
+    setProblem('');
     readLayout.mutate(
-      { accountId: account.id, file: chosen.base64 },
+      { accountId: account.id, file: chosen.base64, ...(secret && { password: secret }) },
       {
         onSuccess: (read) => {
-          setFile(chosen);
           setLayout(read);
           setForm(startColumns(read, isDebt(account.type)));
           setIncludeMatches(false);
           setStep({ at: 'columns' });
         },
         onError: (error) => {
-          setProblem(importErrorText(error));
+          const locked = needsPassword(error);
+          // The first time, the page itself asks.
+          if (!locked || secret) setProblem(importErrorText(error));
+          setStep({ at: locked ? 'password' : 'file' });
         },
       },
     );
@@ -103,7 +114,13 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
     if (!file) return;
     setProblem('');
     check.mutate(
-      { accountId: account.id, file: file.base64, columns, includeMatches: matches },
+      {
+        accountId: account.id,
+        file: file.base64,
+        ...(password && { password }),
+        columns,
+        includeMatches: matches,
+      },
       {
         onSuccess: (review) => {
           setIncludeMatches(matches);
@@ -123,6 +140,7 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
       {
         accountId: account.id,
         file: file.base64,
+        ...(password && { password }),
         fileName: file.name.slice(0, 500),
         columns,
         includeMatches,
@@ -186,6 +204,48 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
       </Page>
     );
   }
+  if (step.at === 'password' && file) {
+    const submit = () => {
+      if (password === '') setProblem('Enter the password.');
+      else open(file, password);
+    };
+    return (
+      <Page key="password">
+        <Title text="This PDF has a password" />
+        <Body text="Your bank says what it is in the email with the statement or on its website. Fina uses it to read this file and does not keep it." />
+        <View>
+          <Field
+            label={`Password for ${file.name}`}
+            value={password}
+            secureTextEntry
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="off"
+            maxLength={200}
+            onChangeText={(text) => {
+              setProblem('');
+              setPassword(text);
+            }}
+            onSubmitEditing={submit}
+          />
+        </View>
+        <View>
+          <Problem text={problem} />
+          <Button label="Open the statement" busy={readLayout.isPending} onPress={submit} />
+          <Button
+            quiet
+            label="Choose another file"
+            disabled={readLayout.isPending}
+            onPress={() => {
+              setProblem('');
+              setStep({ at: 'file' });
+            }}
+          />
+        </View>
+      </Page>
+    );
+  }
   if (step.at === 'columns' && layout && form) {
     return (
       <Page key="columns">
@@ -225,7 +285,7 @@ function Steps({ account, locale }: { account: Account; locale: string }) {
   return (
     <Page key="file">
       <Title text={`Import into ${accountTitle(account)}`} />
-      <Body text="Download a statement from your bank as CSV or Excel, then choose it here. You can check everything before it is added, and undo it afterwards." />
+      <Body text="Download a statement from your bank as PDF, Excel or CSV, then choose it here. Excel or CSV is more exact if your bank offers it. You can check everything before it is added, and undo it afterwards." />
       <Body text="Fina reads the file and does not keep it. Account, card and payment reference numbers are cut to their last four digits." />
       <View>
         <Problem text={problem} />
