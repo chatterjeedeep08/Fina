@@ -43,6 +43,20 @@
       "when": 1798447414753,
       "tag": "0005_consents_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798451941137,
+      "tag": "0006_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798451941793,
+      "tag": "0007_profiles_rls",
+      "breakpoints": true
     }
   ]
 }

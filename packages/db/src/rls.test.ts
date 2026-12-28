@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAuthDb, createDb, type DbHandle } from './client';
-import { consents, sessions, userSettings, users } from './schema';
+import { consents, profiles, sessions, userSettings, users } from './schema';
 import { appUrl } from './test/env';
 import { withUser, type Tx } from './with-user';
 
@@ -182,6 +182,28 @@ describe('consents', () => {
     });
     await auth.db.delete(users).where(eq(users.id, id));
     expect(await withUser(app.db, id, (tx) => tx.select().from(consents))).toEqual([]);
+  });
+});
+
+describe('profiles', () => {
+  const start = (userId: string) => ({
+    userId,
+    onboardingStep: 'income' as const,
+    currency: 'INR',
+  });
+
+  test("a user cannot see, change or create another's", async () => {
+    await withUser(app.db, userA, (tx) => tx.insert(profiles).values(start(userA)));
+    await withUser(app.db, userB, async (tx) => {
+      expect(await tx.select().from(profiles)).toEqual([]);
+      expect(await tx.update(profiles).set({ dependants: 9 }).returning()).toEqual([]);
+      expect(await tx.delete(profiles).returning()).toEqual([]);
+    });
+    await expect(
+      withUser(app.db, userB, (tx) => tx.insert(profiles).values(start(userA))),
+    ).rejects.toThrow();
+    const [mine] = await withUser(app.db, userA, (tx) => tx.select().from(profiles));
+    expect(mine).toMatchObject({ userId: userA, dependants: null });
   });
 });
 
