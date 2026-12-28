@@ -1,10 +1,11 @@
 import { runMigrations } from '@fina/db';
 import process from 'node:process';
 import { setupJobs } from './jobs';
+import { seedRules } from './rules/seed';
 
 /**
  * One-off task run before each deploy, as fina_owner: schema migrations,
- * then the pg-boss schema and schedules.
+ * the tax and savings rules, then the pg-boss schema and schedules.
  */
 const ownerUrl = process.env.DATABASE_URL_OWNER;
 if (!ownerUrl) {
@@ -12,5 +13,6 @@ if (!ownerUrl) {
   process.exit(1);
 }
 await runMigrations(ownerUrl, process.env.MIGRATIONS_DIR);
+await seedRules(ownerUrl);
 await setupJobs(ownerUrl);
-console.log('migrations and job setup complete');
+console.log('migrations, rules and job setup complete');

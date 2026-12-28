@@ -36,7 +36,7 @@ pnpm format:check
 | `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                            |
 | `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                               |
 | `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                                   |
-| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, grievance contact                                                                                |
+| `packages/jurisdictions` | What differs by country: currency, locale, consent and legal texts, tax and savings rules                                                                            |
 | `packages/config`        | Shared ESLint and Prettier presets                                                                                                                                   |
 | `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                                     |
 
@@ -49,6 +49,7 @@ pnpm format:check
 - The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.
 - Routes that handle financial data add `requireConsent` after `app.requireUser`: 403 until the required consents are given.
 - Onboarding answers are in `profiles`, saved step by step, so the app resumes at `onboarding_step`.
+- Tax and savings figures live in `packages/jurisdictions/src/<country>/rules.ts`, each with its dates and an official source. `migrate:dev` copies them to `rule_params`, which the API can only read. When a rule's dates have passed and nothing newer is recorded, it comes back marked `outdated`.
 - The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
 - Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
 - Logs and Sentry never carry request bodies, query strings, or fields named like amounts, descriptions, merchants or messages.
