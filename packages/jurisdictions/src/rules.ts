@@ -1,28 +1,4 @@
-/** Whole minor units as a string (paise for INR), so amounts stay exact in JSON. */
-export type MinorAmount = string;
-/** Per cent, as a decimal string: '7.1' is 7.1%. */
-export type Percent = string;
-
-/** Income above the previous band and up to `upTo` is taxed at `rate`. */
-export interface TaxSlab {
-  /** Null in the last band, which has no end. */
-  upTo: MinorAmount | null;
-  rate: Percent;
-}
-
-/** The surcharge on the tax itself, once total income is above `above`. */
-export interface SurchargeBand {
-  above: MinorAmount;
-  rate: Percent;
-}
-
-/** No tax up to incomeLimit, as long as the tax is within maxRebate. */
-export interface Rebate {
-  incomeLimit: MinorAmount;
-  maxRebate: MinorAmount;
-  /** Whether tax just above the limit is capped at the income above it. */
-  marginalRelief: boolean;
-}
+import type { MinorAmount, Percent, Rebate, SurchargeBand, TaxAge, TaxSlab } from '@fina/domain';
 
 /** What each rule holds. A calculation asks for a rule by its key. */
 export interface RuleValues {
@@ -30,7 +6,7 @@ export interface RuleValues {
   'tax.new.standard_deduction': MinorAmount;
   'tax.new.rebate': Rebate;
   'tax.new.surcharge': SurchargeBand[];
-  'tax.old.slabs': Record<'under60' | 'from60to79' | 'from80', TaxSlab[]>;
+  'tax.old.slabs': Record<TaxAge, TaxSlab[]>;
   'tax.old.standard_deduction': MinorAmount;
   'tax.old.rebate': Rebate;
   'tax.old.surcharge': SurchargeBand[];

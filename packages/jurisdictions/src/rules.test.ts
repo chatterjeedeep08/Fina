@@ -1,7 +1,8 @@
+import type { TaxSlab } from '@fina/domain';
 import { describe, expect, test } from 'vitest';
 import { jurisdictions } from './index';
 import { india } from './in';
-import { rulesOn, type RuleParam, type TaxSlab } from './rules';
+import { rulesOn, type RuleParam } from './rules';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -1,4 +1,5 @@
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
+import { HighPrecision } from './decimal';
 
 export const CURRENCY_CODES = ['INR', 'EUR', 'USD'] as const;
 export type CurrencyCode = (typeof CURRENCY_CODES)[number];
@@ -75,8 +76,6 @@ export function allocate(m: Money, ratios: readonly number[]): Money[] {
 }
 
 export type Rounding = 'half-even' | 'half-up' | 'floor' | 'ceil';
-
-const HighPrecision = Decimal.clone({ precision: 64 });
 
 const ROUNDING_MODE: Readonly<Record<Rounding, Decimal.Rounding>> = {
   'half-even': HighPrecision.ROUND_HALF_EVEN,
