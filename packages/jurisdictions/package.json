@@ -1,0 +1,19 @@
+{
+  "name": "@fina/jurisdictions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "generate": "tsx scripts/generate.ts && prettier --write src/in/legal.ts"
+  },
+  "devDependencies": {
+    "@fina/config": "workspace:*",
+    "tsx": "4.23.16"
+  }
+}

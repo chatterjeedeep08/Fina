@@ -44,6 +44,9 @@ importers:
       '@fina/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fina/jurisdictions':
+        specifier: workspace:*
+        version: link:../../packages/jurisdictions
       '@sentry/node':
         specifier: 11.28.0
         version: 11.28.0
@@ -240,6 +243,15 @@ importers:
       fast-check:
         specifier: 5.0.1
         version: 5.0.1
+
+  packages/jurisdictions:
+    devDependencies:
+      '@fina/config':
+        specifier: workspace:*
+        version: link:../config
+      tsx:
+        specifier: 4.23.16
+        version: 4.23.16
 
 packages:
 

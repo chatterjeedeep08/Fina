@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createAuthDb, createDb, type DbHandle } from './client';
-import { sessions, userSettings, users } from './schema';
+import { consents, sessions, userSettings, users } from './schema';
 import { appUrl } from './test/env';
 import { withUser, type Tx } from './with-user';
 
@@ -146,6 +146,42 @@ describe('connected as fina_app', () => {
     await expect(
       withUser(app.db, "x'; drop table users; --", () => Promise.resolve()),
     ).rejects.toThrow(TypeError);
+  });
+});
+
+describe('consents', () => {
+  const agree = (userId: string) => ({
+    userId,
+    purpose: 'terms' as const,
+    version: 'v1',
+    granted: true,
+    source: 'signup' as const,
+  });
+
+  test('a user adds and sees only their own', async () => {
+    await withUser(app.db, userA, (tx) => tx.insert(consents).values(agree(userA)));
+    expect(await withUser(app.db, userA, (tx) => tx.select().from(consents))).toHaveLength(1);
+    expect(await withUser(app.db, userB, (tx) => tx.select().from(consents))).toEqual([]);
+    await expect(
+      withUser(app.db, userA, (tx) => tx.insert(consents).values(agree(userB))),
+    ).rejects.toThrow();
+  });
+
+  test('a recorded decision cannot be changed or deleted', async () => {
+    await expect(
+      withUser(app.db, userA, (tx) => tx.update(consents).set({ granted: false })),
+    ).rejects.toThrow();
+    await expect(withUser(app.db, userA, (tx) => tx.delete(consents))).rejects.toThrow();
+  });
+
+  test('they go when the user is deleted', async () => {
+    const id = randomUUID();
+    await withUser(app.db, id, async (tx) => {
+      await createUser(tx, id);
+      await tx.insert(consents).values(agree(id));
+    });
+    await auth.db.delete(users).where(eq(users.id, id));
+    expect(await withUser(app.db, id, (tx) => tx.select().from(consents))).toEqual([]);
   });
 });
 

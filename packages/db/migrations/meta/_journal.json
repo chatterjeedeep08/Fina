@@ -29,6 +29,20 @@
       "when": 1798445875354,
       "tag": "0003_auth_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798447414081,
+      "tag": "0004_consents",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798447414753,
+      "tag": "0005_consents_rls",
+      "breakpoints": true
     }
   ]
 }
