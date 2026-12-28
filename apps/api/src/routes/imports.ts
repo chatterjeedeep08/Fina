@@ -16,6 +16,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorResponse } from '../auth/plugin';
+import { sortAll } from '../categories/sort';
 import { FileProblem, readRows } from '../imports/read-file';
 import { hideNumbers, readLayout, readLines } from '../imports/statement';
 import { accountNotFound, idParams, toCurrency } from './accounts';
@@ -264,7 +265,8 @@ export const importRoutes: FastifyPluginAsync = (fastify) => {
         // millisecond apart, the lines keep the statement's order.
         const oldestFirst = first.bookedOn <= last.bookedOn;
         const start = Date.now() - add.length;
-        const values = add.map(({ hash, ...line }, i) => ({
+        const sorted = await sortAll(tx, add);
+        const values = sorted.map(({ hash, ...line }, i) => ({
           userId,
           accountId,
           ...line,

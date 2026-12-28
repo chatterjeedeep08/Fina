@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '@fina/domain';
 import type { ConsentPurpose, ConsentText } from './consent';
+import type { Names } from './merchants';
 import type { RuleParam } from './rules';
 
 /** The calculations the assistant can run. */
@@ -35,6 +36,10 @@ export interface Jurisdiction {
   disclaimer: string;
   /** Tax and savings figures, each with its dates and source. */
   rules: readonly RuleParam[];
+  /** Companies, and what each is paid for. */
+  merchants: Names;
+  /** Words in the names of small businesses that say what they sell. */
+  trades: Names;
   legal: Record<ConsentPurpose, ConsentText>;
   /** Who answers questions and complaints about personal data. */
   grievance: { name: string; email: string; responseDays: number };

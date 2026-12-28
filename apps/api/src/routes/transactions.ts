@@ -1,20 +1,24 @@
 import {
+  AlikeTransactions,
+  CategoryChoice,
   NewTransaction,
   Transaction,
   TransactionChange,
   TransactionPage,
   TransactionQuery,
   TRANSACTIONS_PAGE,
+  UnsortedCount,
 } from '@fina/contracts';
-import { and, desc, eq, gte, lte, schema, sql, type Tx } from '@fina/db';
+import { and, desc, eq, gte, lte, ne, schema, sql, type Tx } from '@fina/db';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorResponse } from '../auth/plugin';
+import { alike, sideOf, sortAll, toCategory, unsorted } from '../categories/sort';
 import { accountNotFound, idParams, toCurrency, wrongCurrency } from './accounts';
 import { requireConsent } from './consents';
 
-const { moneyAccounts, transactions } = schema;
+const { categoryRules, moneyAccounts, transactions } = schema;
 
 type Row = typeof transactions.$inferSelect;
 
@@ -40,6 +44,7 @@ function toBody({
     amount: { amountMinor: t.amountMinor, currency: toCurrency(currency) },
     description: t.description,
     notes: t.notes,
+    category: toCategory(t.category),
   };
 }
 
@@ -89,7 +94,7 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
       },
     },
     async (req, reply) => {
-      const { accountId, from, to, minAmount, maxAmount, search, cursor } = req.query;
+      const { accountId, from, to, minAmount, maxAmount, category, search, cursor } = req.query;
       const after = cursor === undefined ? undefined : Cursor.safeParse(cursor.split('_'));
       if (after && !after.success) {
         return reply.code(400).send({ code: 'BAD_CURSOR', message: 'Not a cursor from this list' });
@@ -111,6 +116,11 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
               maxAmount === undefined
                 ? undefined
                 : sql`abs(${t.amountMinor}) <= ${maxAmount}::bigint`,
+              category === undefined
+                ? undefined
+                : category === 'none'
+                  ? unsorted
+                  : eq(t.category, category),
               // strpos, not like: % and _ are ordinary characters in a search.
               search
                 ? sql`strpos(lower(${t.description} || ' ' || coalesce(${t.notes}, '')), lower(${search})) > 0`
@@ -130,6 +140,20 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
         };
       });
     },
+  );
+
+  app.get(
+    '/transactions/unsorted',
+    {
+      preHandler,
+      schema: {
+        operationId: 'countUnsorted',
+        summary: 'How many transactions have no category',
+        tags,
+        response: { 200: UnsortedCount, 401: errorResponse, 403: errorResponse },
+      },
+    },
+    (req) => req.withUser(async (tx) => ({ count: await tx.$count(transactions, unsorted) })),
   );
 
   app.get(
@@ -173,9 +197,11 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
         const { amount, ...rest } = req.body;
         const problem = await problemWith(tx, req.body);
         if (problem) return reply.code(problem.status).send(problem.body);
+        const [sorted] = await sortAll(tx, [{ ...rest, amountMinor: amount.amountMinor }]);
+        if (!sorted) throw new Error('nothing came back sorted');
         const [added] = await tx
           .insert(transactions)
-          .values({ userId, ...rest, amountMinor: amount.amountMinor })
+          .values({ userId, ...sorted })
           .returning();
         if (!added) throw new Error('insert returned no row');
         void reply.code(201);
@@ -208,27 +234,36 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
         const { accountId, bookedOn, amount, description, notes } = req.body;
         // Locked, so two changes at once cannot combine into an amount in the
         // wrong account.
-        await tx
-          .select({ id: transactions.id })
+        const [locked] = await tx
+          .select({ categoryChosen: transactions.categoryChosen })
           .from(transactions)
           .where(eq(transactions.id, id))
           .for('update');
         const before = await readTransaction(tx, id);
-        if (!before) return reply.code(404).send(notFound);
+        if (!before || !locked) return reply.code(404).send(notFound);
         const after = {
           accountId: accountId ?? before.accountId,
           amount: amount ?? before.amount,
         };
         const problem = await problemWith(tx, after);
         if (problem) return reply.code(problem.status).send(problem.body);
+        const [sorted] = await sortAll(tx, [
+          {
+            description: description ?? before.description,
+            amountMinor: after.amount.amountMinor,
+          },
+        ]);
+        if (!sorted) throw new Error('nothing came back sorted');
         const [changed] = await tx
           .update(transactions)
           .set({
             accountId: after.accountId,
             bookedOn,
-            amountMinor: after.amount.amountMinor,
+            amountMinor: sorted.amountMinor,
             description,
             notes,
+            payee: sorted.payee,
+            ...(!locked.categoryChosen && { category: sorted.category }),
             // Undoing an import leaves alone what was moved out of its account.
             ...(after.accountId !== before.accountId && { importBatchId: null }),
             updatedAt: sql`now()`,
@@ -237,6 +272,90 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           .returning();
         if (!changed) throw new Error('update returned no row');
         return toBody({ transaction: changed, currency: after.amount.currency });
+      }),
+  );
+
+  app.get(
+    '/transactions/:id/alike',
+    {
+      preHandler,
+      schema: {
+        operationId: 'getAlike',
+        summary: 'How many other transactions a remembered category would change',
+        tags,
+        params: idParams,
+        response: {
+          200: AlikeTransactions,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    (req, reply) =>
+      req.withUser(async (tx) => {
+        const { id } = req.params;
+        const [found] = await tx.select().from(transactions).where(eq(transactions.id, id));
+        if (!found) return reply.code(404).send(notFound);
+        const { payee, amountMinor } = found;
+        const count =
+          payee === null
+            ? 0
+            : await tx.$count(
+                transactions,
+                and(alike(payee, amountMinor), ne(transactions.id, id)),
+              );
+        return { payee, count };
+      }),
+  );
+
+  app.patch(
+    '/transactions/:id/category',
+    {
+      preHandler,
+      schema: {
+        operationId: 'chooseCategory',
+        summary: "Pick a transaction's category, and maybe the same for others like it",
+        tags,
+        params: idParams,
+        body: CategoryChoice,
+        response: {
+          200: Transaction,
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    (req, reply) =>
+      req.withUser(async (tx, userId) => {
+        const { id } = req.params;
+        const { category, remember } = req.body;
+        const updatedAt = sql`now()`;
+        const [changed] = await tx
+          .update(transactions)
+          .set({ category, categoryChosen: true, updatedAt })
+          .where(eq(transactions.id, id))
+          .returning();
+        if (!changed) return reply.code(404).send(notFound);
+        const { payee, amountMinor } = changed;
+        if (remember && payee !== null) {
+          await tx
+            .insert(categoryRules)
+            .values({ userId, payee, side: sideOf(amountMinor), category })
+            .onConflictDoUpdate({
+              target: [categoryRules.userId, categoryRules.payee, categoryRules.side],
+              set: { category, updatedAt },
+            });
+          await tx
+            .update(transactions)
+            .set({ category, updatedAt })
+            .where(alike(payee, amountMinor));
+        }
+        const body = await readTransaction(tx, id);
+        if (!body) throw new Error('transaction is gone within its own transaction');
+        return body;
       }),
   );
 

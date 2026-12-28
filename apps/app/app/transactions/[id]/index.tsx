@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { DeleteButton } from '../../src/controls';
-import { ledgerErrorText } from '../../src/ledger';
-import { Loading, Page, Problem } from '../../src/Page';
-import { TransactionForm } from '../../src/TransactionForm';
+import { DeleteButton, SettingRow } from '../../../src/controls';
+import { categoryText, ledgerErrorText } from '../../../src/ledger';
+import { Loading, Page, Problem } from '../../../src/Page';
+import { TransactionForm } from '../../../src/TransactionForm';
 import {
   useAccounts,
   useCountry,
   useDeleteTransaction,
   useTransaction,
-} from '../../src/use-ledger';
+} from '../../../src/use-ledger';
 
 export default function EditTransaction() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,6 +34,13 @@ export default function EditTransaction() {
   };
   return (
     <Page>
+      <SettingRow
+        label="Category"
+        value={categoryText(transaction.data.category)}
+        onChange={() => {
+          router.push({ pathname: '/transactions/[id]/category', params: { id } });
+        }}
+      />
       <TransactionForm
         transaction={transaction.data}
         accounts={accounts.data.accounts}

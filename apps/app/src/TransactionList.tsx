@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './controls';
 import { showDay } from './day';
-import { accountTitle, amountText, byDay } from './ledger';
+import { accountTitle, amountText, byDay, categoryText } from './ledger';
 import { Problem } from './Page';
 import { fontSize, space, useTheme } from './theme';
 import type { useTransactions } from './use-ledger';
@@ -18,10 +18,19 @@ interface TransactionListProps {
   header: ReactElement;
   /** Shown when there is nothing to list. */
   empty: string;
+  /** Rows open the choice of category instead of the whole transaction. */
+  sorting?: boolean;
 }
 
 /** Transactions under a heading for each day, with more fetched on request. */
-export function TransactionList({ list, accounts, locale, header, empty }: TransactionListProps) {
+export function TransactionList({
+  list,
+  accounts,
+  locale,
+  header,
+  empty,
+  sorting = false,
+}: TransactionListProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const sections = byDay(list.data?.pages.flatMap((p) => p.transactions) ?? []);
@@ -42,14 +51,19 @@ export function TransactionList({ list, accounts, locale, header, empty }: Trans
       )}
       renderItem={({ item }) => {
         const account = accounts?.find((a) => a.id === item.accountId);
-        const small = [account && accountTitle(account), item.notes].filter(Boolean).join(' · ');
+        const small = [categoryText(item.category), account && accountTitle(account), item.notes]
+          .filter(Boolean)
+          .join(' · ');
         const amount = amountText(item.amount, locale);
         return (
           <Pressable
             role="button"
-            aria-label={[item.description, amount, small].filter(Boolean).join('. ')}
+            aria-label={[item.description, amount, small].join('. ')}
             onPress={() => {
-              router.push({ pathname: '/transactions/[id]', params: { id: item.id } });
+              router.push({
+                pathname: sorting ? '/transactions/[id]/category' : '/transactions/[id]',
+                params: { id: item.id },
+              });
             }}
             style={({ pressed }) => [
               styles.row,
@@ -58,11 +72,9 @@ export function TransactionList({ list, accounts, locale, header, empty }: Trans
           >
             <View style={styles.rowText}>
               <Text style={[styles.text, { color: colors.text }]}>{item.description}</Text>
-              {small !== '' && (
-                <Text numberOfLines={1} style={[styles.small, { color: colors.textMuted }]}>
-                  {small}
-                </Text>
-              )}
+              <Text numberOfLines={1} style={[styles.small, { color: colors.textMuted }]}>
+                {small}
+              </Text>
             </View>
             <Text
               style={[

@@ -1,7 +1,9 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AmountField, Button, Choices, Field } from '../../src/controls';
-import { accountTitle, noFilters, readFilters, type Filters } from '../../src/ledger';
+import { CategoryChips } from '../../src/CategoryChips';
+import { AmountField, Button, Choices, Field, SettingRow } from '../../src/controls';
+import { accountTitle, categoryText, noFilters, readFilters, type Filters } from '../../src/ledger';
 import { Loading, Problem } from '../../src/Page';
 import { space } from '../../src/theme';
 import { TransactionList } from '../../src/TransactionList';
@@ -25,10 +27,15 @@ export default function Transactions() {
     };
   }, [typed]);
 
+  // "none" when opened to sort the ones without a category.
+  const unsorted = useLocalSearchParams<{ category?: string }>().category === 'none';
+  const start = unsorted ? { category: 'none' as const } : {};
+
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(noFilters);
+  const [picking, setPicking] = useState(false);
+  const [form, setForm] = useState({ ...noFilters, ...start });
   const [problem, setProblem] = useState('');
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useState<Filters>(start);
   const count = Object.keys(filters).length;
 
   const list = useTransactions({ ...filters, ...(search && { search }) });
@@ -86,6 +93,31 @@ export default function Transactions() {
               change({ accountId: id || null });
             }}
           />
+          {picking ? (
+            <CategoryChips
+              value={form.category ?? 'all'}
+              extra={[
+                { id: 'all', label: 'All categories' },
+                { id: 'none', label: categoryText(null) },
+              ]}
+              onChange={(category) => {
+                change({ category: category === 'all' ? null : category });
+                setPicking(false);
+              }}
+            />
+          ) : (
+            <SettingRow
+              label="Category"
+              value={
+                form.category === null
+                  ? 'All categories'
+                  : categoryText(form.category === 'none' ? null : form.category)
+              }
+              onChange={() => {
+                setPicking(true);
+              }}
+            />
+          )}
           <View style={styles.pair}>
             <View style={styles.half}>
               <Field
@@ -158,7 +190,14 @@ export default function Transactions() {
       accounts={accounts.data.accounts}
       locale={locale}
       header={header}
-      empty={count > 0 || search ? 'Nothing matches.' : 'No transactions yet.'}
+      sorting={filters.category === 'none'}
+      empty={
+        filters.category === 'none' && count === 1 && !search
+          ? 'Every transaction has a category.'
+          : count > 0 || search
+            ? 'Nothing matches.'
+            : 'No transactions yet.'
+      }
     />
   );
 }

@@ -3,6 +3,7 @@ import { formatMoney } from '@fina/domain';
 import { describe, expect, test } from 'vitest';
 import { dayToText, parseDay, showDay, today } from './day';
 import {
+  alikeText,
   amountText,
   balanceText,
   byDay,
@@ -123,11 +124,12 @@ describe('transaction form', () => {
     amount: inr('-2050'),
     description: 'Tea',
     notes: null,
+    category: null,
   };
 
   test('a saved one comes back unchanged, out and in', () => {
     for (const amount of [inr('-2050'), inr('2050')]) {
-      const { id: _, ...rest } = { ...saved, amount };
+      const { id: _, category: __, ...rest } = { ...saved, amount };
       expect(readTransaction(startTransaction({ ...saved, amount }), [bank], 'en-IN')).toEqual({
         value: rest,
       });
@@ -164,6 +166,7 @@ test('an imported transaction from before the account starts can be changed', ()
     amount: inr('-100'),
     description: 'Rent',
     notes: null,
+    category: null,
   };
   const form = { ...startTransaction(old), description: 'November rent' };
   expect(readTransaction(form, [bank], 'en-IN', old)).toHaveProperty('value');
@@ -174,9 +177,18 @@ test('an imported transaction from before the account starts can be changed', ()
 test('filters send only what was filled in', () => {
   expect(readFilters(noFilters, 'INR')).toEqual({ value: {} });
   expect(
-    readFilters({ accountId: 'a', from: '1/12/2026', to: '', min: '100', max: '200.5' }, 'INR'),
+    readFilters(
+      { accountId: 'a', category: 'none', from: '1/12/2026', to: '', min: '100', max: '200.5' },
+      'INR',
+    ),
   ).toEqual({
-    value: { accountId: 'a', from: '2026-12-01', minAmount: '10000', maxAmount: '20050' },
+    value: {
+      accountId: 'a',
+      category: 'none',
+      from: '2026-12-01',
+      minAmount: '10000',
+      maxAmount: '20050',
+    },
   });
   expect(readFilters({ ...noFilters, to: '1/13/2026' }, 'INR')).toHaveProperty('problem');
   expect(readFilters({ ...noFilters, min: '2', max: '1' }, 'INR')).toHaveProperty('problem');
@@ -203,4 +215,13 @@ test('transactions are grouped by day in the order given', () => {
     { day: '2', data: [on('a', '2'), on('b', '2')] },
     { day: '1', data: [on('c', '1')] },
   ]);
+});
+
+test('remembering a category says whom it is for and what else changes', () => {
+  expect(alikeText({ payee: null, count: 0 })).toBeNull();
+  expect(alikeText({ payee: 'lake stores', count: 0 })).toBe(
+    'Use it for new transactions with “lake stores”',
+  );
+  expect(alikeText({ payee: 'lake stores', count: 1 })).toContain('and 1 other already here');
+  expect(alikeText({ payee: 'lake stores', count: 12 })).toContain('and 12 others already here');
 });

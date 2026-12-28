@@ -1,12 +1,20 @@
-import type { Account, NewAccount, NewTransaction, Transaction } from '@fina/api-client';
+import type {
+  Account,
+  AlikeTransactions,
+  NewAccount,
+  NewTransaction,
+  Transaction,
+} from '@fina/api-client';
 import type { AccountType } from '@fina/contracts';
 import {
+  categoryLabel,
   formatMoney,
   isZero,
   moneyToPlain,
   negate,
   plainToMoney,
   sum,
+  type CategoryId,
   type CurrencyCode,
   type Money,
 } from '@fina/domain';
@@ -183,17 +191,29 @@ export function readTransaction(
   };
 }
 
+/** A category, or "none" for transactions without one. */
+export type CategoryFilter = CategoryId | 'none';
+
 export interface FilterForm {
   accountId: string | null;
+  category: CategoryFilter | null;
   from: string;
   to: string;
   min: string;
   max: string;
 }
-export const noFilters: FilterForm = { accountId: null, from: '', to: '', min: '', max: '' };
+export const noFilters: FilterForm = {
+  accountId: null,
+  category: null,
+  from: '',
+  to: '',
+  min: '',
+  max: '',
+};
 
 export interface Filters {
   accountId?: string;
+  category?: CategoryFilter;
   from?: string;
   to?: string;
   minAmount?: string;
@@ -215,6 +235,7 @@ export function readFilters(form: FilterForm, currency: CurrencyCode): Read<Filt
   return {
     value: {
       ...(form.accountId !== null && { accountId: form.accountId }),
+      ...(form.category !== null && { category: form.category }),
       ...(from && { from }),
       ...(to && { to }),
       ...(min && { minAmount: min.amountMinor.toString() }),
@@ -245,6 +266,24 @@ export function amountText(amount: Transaction['amount'], locale: string): strin
 
 export const accountTitle = ({ name, last4 }: Account): string =>
   last4 === null ? name : `${name} ··${last4}`;
+
+export const categoryText = (category: Transaction['category']): string =>
+  category === null ? 'No category' : categoryLabel(category);
+
+/** What ticking "remember" would do. Null when there is nothing to remember it by. */
+export function alikeText({ payee, count }: AlikeTransactions): string | null {
+  if (payee === null) return null;
+  const others =
+    count === 0
+      ? ''
+      : count === 1
+        ? ' and 1 other already here'
+        : ` and ${String(count)} others already here`;
+  return `Use it for new transactions with “${payee}”${others}`;
+}
+
+export const unsortedText = (count: number): string =>
+  count === 1 ? '1 transaction needs a category' : `${String(count)} transactions need a category`;
 
 export interface DaySection {
   day: string;

@@ -2,10 +2,10 @@ import { formatMoney } from '@fina/domain';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../src/controls';
-import { accountTitle, balanceText, totalOf, typeLabel } from '../../src/ledger';
+import { accountTitle, balanceText, totalOf, typeLabel, unsortedText } from '../../src/ledger';
 import { Loading, Page } from '../../src/Page';
 import { fontSize, space, useTheme } from '../../src/theme';
-import { useAccounts, useCountry } from '../../src/use-ledger';
+import { useAccounts, useCountry, useUnsorted } from '../../src/use-ledger';
 
 const add = () => {
   router.push('/accounts/new');
@@ -15,6 +15,7 @@ export default function Money() {
   const { colors } = useTheme();
   const country = useCountry();
   const { data, isError, refetch } = useAccounts();
+  const unsorted = useUnsorted().data ?? 0;
   if (!data || !country) return <Loading failed={isError} onRetry={() => void refetch()} />;
   const { accounts } = data;
 
@@ -77,6 +78,15 @@ export default function Money() {
             router.push('/transactions/new');
           }}
         />
+        {unsorted > 0 && (
+          <Button
+            quiet
+            label={unsortedText(unsorted)}
+            onPress={() => {
+              router.push({ pathname: '/transactions', params: { category: 'none' } });
+            }}
+          />
+        )}
         <Button
           quiet
           label="See all transactions"

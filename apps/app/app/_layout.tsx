@@ -91,7 +91,8 @@ function Pages() {
         <Stack.Screen name="accounts/[id]/imports" options={{ title: 'Imported statements' }} />
         <Stack.Screen name="transactions/index" options={{ title: 'Transactions' }} />
         <Stack.Screen name="transactions/new" options={{ title: 'Add a transaction' }} />
-        <Stack.Screen name="transactions/[id]" options={{ title: 'Edit transaction' }} />
+        <Stack.Screen name="transactions/[id]/index" options={{ title: 'Edit transaction' }} />
+        <Stack.Screen name="transactions/[id]/category" options={{ title: 'Category' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       </Stack.Protected>
       <Stack.Protected guard={view === 'consent'}>

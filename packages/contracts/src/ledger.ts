@@ -1,3 +1,4 @@
+import { categoryIds } from '@fina/domain';
 import { z } from 'zod';
 import { MAX_AMOUNT_MINOR, MoneyJson } from './money';
 
@@ -72,7 +73,24 @@ export const Transaction = z.object({
   amount: MoneyJson,
   description: z.string(),
   notes: z.string().nullable(),
+  /** Null when Fina could not tell and nobody picked one. */
+  category: z.enum(categoryIds).nullable(),
 });
+
+export const CategoryChoice = z.object({
+  category: z.enum(categoryIds),
+  /** Use it for others with the same payee too: those there are, and those to come. */
+  remember: z.boolean(),
+});
+
+export const AlikeTransactions = z.object({
+  /** Who was paid or who paid. Null when the description does not say. */
+  payee: z.string().nullable(),
+  /** Others with that payee, the money going the same way, whose category was not picked by hand. */
+  count: z.int(),
+});
+
+export const UnsortedCount = z.object({ count: z.int() });
 
 const minorUnits = z.string().regex(/^\d{1,15}$/);
 
@@ -83,6 +101,8 @@ export const TransactionQuery = z.object({
   /** Minor units, whichever way the money went. */
   minAmount: minorUnits.optional(),
   maxAmount: minorUnits.optional(),
+  /** "none" for the ones without a category. */
+  category: z.enum([...categoryIds, 'none']).optional(),
   /** Looked for in the description and notes, ignoring case. */
   search: text(200).optional(),
   /** nextCursor from the page before. */
