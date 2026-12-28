@@ -1,4 +1,5 @@
-import type { MinorAmount, RuleParam, SurchargeBand } from '../rules';
+import type { MinorAmount, SurchargeBand } from '@fina/domain';
+import type { RuleParam } from '../rules';
 
 const rupees = (amount: number): MinorAmount => String(BigInt(amount) * 100n);
 const LAKH = 100_000;
