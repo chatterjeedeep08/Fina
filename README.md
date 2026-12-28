@@ -15,7 +15,7 @@ pnpm --filter @fina/api dev                  # API on :3000; then, in a second t
 pnpm --filter @fina/app web
 ```
 
-The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal when you need it. The web app opens on http://localhost:8081 with the sign-in screen. Enter any email address: there is no email service yet, so the 6-digit code is printed in the API's terminal. After signing in, the Home tab should read "API: ok". For the iOS simulator or an Android emulator, run `pnpm --filter @fina/app ios` or `android` instead of `web`. A phone on the same Wi-Fi needs the laptop's address: `API_URL=http://192.168.x.y:3000 pnpm --filter @fina/app start`.
+The worker runs with `pnpm --filter @fina/api dev:worker` in a third terminal when you need it. The web app opens on http://localhost:8081 with the sign-in screen. Enter any email address: there is no email service yet, so the 6-digit code is printed in the API's terminal. The first sign-in goes to the consent screen; agree to the required items to continue. After that, the Home tab should read "API: ok". For the iOS simulator or an Android emulator, run `pnpm --filter @fina/app ios` or `android` instead of `web`. A phone on the same Wi-Fi needs the laptop's address: `API_URL=http://192.168.x.y:3000 pnpm --filter @fina/app start`.
 
 After pulling changes, run `pnpm install` and `pnpm --filter @fina/api migrate:dev` again.
 
@@ -28,16 +28,17 @@ pnpm format:check
 
 ## Layout
 
-| Path                  | What                                                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`            | Fastify API (sign-in under `/auth`, `/me`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
-| `apps/app`            | Expo Router app: sign-in screen, then Home, Money, Chat, Settings tabs                                                                      |
-| `packages/domain`     | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                             |
-| `packages/contracts`  | Zod schemas shared by the API and clients, including the money JSON codec                                                                   |
-| `packages/api-client` | Typed client generated from the API's OpenAPI document                                                                                      |
-| `packages/db`         | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                          |
-| `packages/config`     | Shared ESLint and Prettier presets                                                                                                          |
-| `infra`               | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                            |
+| Path                     | What                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`               | Fastify API (sign-in under `/auth`, `/me`, `/consents`, health checks, `/openapi.json`), pg-boss worker, migration and bootstrap entrypoints, Dockerfile |
+| `apps/app`               | Expo Router app: sign-in and consent screens, then Home, Money, Chat, Settings tabs                                                                      |
+| `packages/domain`        | `Money` (bigint minor units), parsing and formatting. Every number Fina shows passes through it                                                          |
+| `packages/contracts`     | Zod schemas shared by the API and clients, including the money JSON codec                                                                                |
+| `packages/api-client`    | Typed client generated from the API's OpenAPI document                                                                                                   |
+| `packages/db`            | Drizzle schema, migrations, `withUser()`, row-level security tests                                                                                       |
+| `packages/jurisdictions` | What differs by country: consent and legal texts, grievance contact                                                                                      |
+| `packages/config`        | Shared ESLint and Prettier presets                                                                                                                       |
+| `infra`                  | Terraform for AWS and the local Postgres init script. Deploys and operations: [infra/README.md](infra/README.md)                                         |
 
 ## Rules the code enforces
 
@@ -45,6 +46,7 @@ pnpm format:check
 - Signed-in routes use `preHandler: app.requireUser` and then `req.withUser(fn)`, which is `withUser()` for the session's user.
 - Only Better Auth uses `createAuthDb()`, the pool that can read sessions and pending codes. `withUser()` sees no rows in those tables.
 - Sign-in codes last 10 minutes and 5 attempts, with 3 sends per address per 15 minutes. Sessions last 30 days from last use. Codes are printed only when `APP_ENV=local`; elsewhere, asking for one answers 503 until an email service is added.
+- The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.
 - The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
 - Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
 - Logs and Sentry never carry request bodies, query strings, or fields named like amounts, descriptions, merchants or messages.
@@ -56,6 +58,14 @@ After changing a route, regenerate the client and commit it. CI fails if it is s
 
 ```sh
 pnpm --filter @fina/api-client generate
+```
+
+## Changing a consent or legal text
+
+Edit the Markdown in `packages/jurisdictions/in/legal`, then regenerate and commit. Any change to a file changes its version, so everyone is asked for that item again.
+
+```sh
+pnpm --filter @fina/jurisdictions generate
 ```
 
 ## New migration

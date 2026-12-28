@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
+  type PressableProps,
   StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
+  View,
 } from 'react-native';
 import { fontSize, space, useTheme } from './theme';
 
@@ -69,6 +72,49 @@ export function Field({ label, ...input }: TextInputProps & { label: string }) {
   );
 }
 
+interface CheckboxProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Draws attention to a box that has to be ticked first. */
+  missing?: boolean;
+}
+
+export function Checkbox({ label, checked, onChange, missing = false }: CheckboxProps) {
+  const { colors } = useTheme();
+  const toggle = () => {
+    onChange(!checked);
+  };
+  // react-native-web lets Enter press anything but Space only buttons, and
+  // Space is the key for a checkbox.
+  const onKeyDown: PressableProps['onKeyDown'] = (event) => {
+    if (event.nativeEvent.key !== ' ') return;
+    event.preventDefault();
+    toggle();
+  };
+  return (
+    <Pressable
+      {...(Platform.OS === 'web' && { onKeyDown })}
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onPress={toggle}
+      style={({ pressed }) => [styles.checkbox, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View
+        style={[
+          styles.box,
+          { borderColor: missing ? colors.negative : checked ? colors.tint : colors.border },
+          checked && { backgroundColor: colors.tint },
+        ]}
+      >
+        {checked && <Text style={[styles.tick, { color: colors.onTint }]}>✓</Text>}
+      </View>
+      <Text style={[styles.checkboxLabel, { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     minHeight: 48,
@@ -79,6 +125,18 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   buttonText: { fontSize: fontSize.md, fontWeight: '600' },
+  checkbox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, alignSelf: 'stretch' },
+  box: {
+    width: 24,
+    height: 24,
+    borderWidth: 2,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: space.sm + space.xs,
+  },
+  tick: { fontSize: fontSize.md, lineHeight: 20, fontWeight: '700' },
+  checkboxLabel: { flex: 1, fontSize: fontSize.md, lineHeight: 22 },
   label: { fontSize: fontSize.sm, fontWeight: '600', marginBottom: space.xs },
   input: {
     minHeight: 48,

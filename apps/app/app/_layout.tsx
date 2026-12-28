@@ -5,10 +5,12 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import { queryClient } from '../src/api';
 import { authClient } from '../src/auth';
+import { appView } from '../src/consent';
 import { Button } from '../src/controls';
 import { Screen } from '../src/Placeholder';
 import { nextSessionView, type SessionView } from '../src/session';
 import { fontSize, space, useTheme } from '../src/theme';
+import { useConsents } from '../src/use-consents';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -30,12 +32,15 @@ function Pages() {
   const userId = session.data?.user.id;
 
   const [previous, setView] = useState<SessionView>('loading');
-  const view = nextSessionView(previous, {
+  const sessionView = nextSessionView(previous, {
     hasSession: userId !== undefined,
     isPending: session.isPending,
     failed: session.error !== null,
   });
-  if (view !== previous) setView(view);
+  if (sessionView !== previous) setView(sessionView);
+
+  const consents = useConsents();
+  const view = appView(sessionView, consents);
 
   // Nothing fetched for one account may be shown to the next.
   useEffect(
@@ -44,6 +49,11 @@ function Pages() {
     },
     [userId],
   );
+
+  function retry() {
+    void session.refetch();
+    if (userId !== undefined) void consents.refetch();
+  }
 
   if (view === 'loading') {
     return (
@@ -58,14 +68,18 @@ function Pages() {
         <Text style={{ color: colors.text, fontSize: fontSize.md, marginBottom: space.lg }}>
           Cannot reach Fina. Check your connection.
         </Text>
-        <Button label="Try again" onPress={() => void session.refetch()} />
+        <Button label="Try again" onPress={retry} />
       </Screen>
     );
   }
   return (
     <Stack>
-      <Stack.Protected guard={view === 'signedIn'}>
+      <Stack.Protected guard={view === 'app'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={view === 'consent'}>
+        <Stack.Screen name="consent" options={{ headerShown: false, title: 'Before you start' }} />
       </Stack.Protected>
       <Stack.Protected guard={view === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />

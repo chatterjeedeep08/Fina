@@ -1,5 +1,6 @@
 import { getMe } from '@fina/api-client';
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api } from '../../src/api';
@@ -29,6 +30,13 @@ export default function Settings() {
         <Text style={[styles.email, { color: colors.text }]}>
           {me.data?.email ?? (me.isError ? 'Could not load your account' : '…')}
         </Text>
+        <Button
+          quiet
+          label="Privacy"
+          onPress={() => {
+            router.push('/privacy');
+          }}
+        />
         <Button label="Sign out" busy={busy} onPress={() => void signOut()} />
         {failed && (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.negative }]}>
