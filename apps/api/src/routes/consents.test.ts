@@ -1,82 +1,36 @@
-import { createAuthDb, createDb, eq, schema, withUser, type DbHandle } from '@fina/db';
+import { schema, withUser } from '@fina/db';
 import { consentPurposes, india, isRequired, type ConsentPurpose } from '@fina/jurisdictions';
-import { randomUUID } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { buildApp } from '../app';
-import { appUrl } from '../test/env';
+import { startTestApi, type TestApi, type TestUser } from '../test/api';
 
-const { consents, users } = schema;
+const { consents } = schema;
 
-let main: DbHandle;
-let auth: DbHandle;
-let app: FastifyInstance;
-let code = '';
-const emails: string[] = [];
+let api: TestApi;
 
 beforeAll(async () => {
-  main = createDb(appUrl, { max: 2 });
-  auth = createAuthDb(appUrl, { max: 2 });
-  app = await buildApp({
-    version: '1',
-    commit: 'c',
-    checkDatabase: () => Promise.resolve(),
-    logLevel: 'silent',
-    auth: {
-      db: main.db,
-      authDb: auth.db,
-      secret: 'test-secret-test-secret-test-secret',
-      publicUrl: 'http://localhost:3000',
-      trustedOrigins: [],
-      dataRegion: 'in',
-      sendCode: (message) => {
-        code = message.code;
-        return Promise.resolve();
-      },
-    },
-  });
+  api = await startTestApi();
 });
 
-afterAll(async () => {
-  for (const email of emails) await auth.db.delete(users).where(eq(users.email, email));
-  await app.close();
-  await main.close();
-  await auth.close();
-});
-
-interface User {
-  id: string;
-  cookie: string;
-}
-
-async function signUp(): Promise<User> {
-  const email = `${randomUUID()}@example.test`;
-  emails.push(email);
-  const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload });
-  await post('/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
-  const res = await post('/auth/sign-in/email-otp', { email, otp: code });
-  const cookie = [res.headers['set-cookie']].flat()[0]?.split(';')[0] ?? '';
-  return { id: res.json<{ user: { id: string } }>().user.id, cookie };
-}
+afterAll(() => api.close());
 
 interface Consents {
   complete: boolean;
   items: { purpose: ConsentPurpose; granted: boolean; decidedAt: string | null }[];
 }
 
-let user: User;
+let user: TestUser;
 beforeEach(async () => {
-  user = await signUp();
+  user = await api.signUp();
 });
 
 const read = async (who = user) =>
-  (await app.inject({ url: '/consents', headers: { cookie: who.cookie } })).json<Consents>();
+  (await api.app.inject({ url: '/consents', headers: { cookie: who.cookie } })).json<Consents>();
 
 const decide = (
   answers: Partial<Record<ConsentPurpose, boolean>>,
   { source = 'signup', version }: { source?: string; version?: string } = {},
 ) =>
-  app.inject({
+  api.app.inject({
     method: 'POST',
     url: '/consents',
     headers: { cookie: user.cookie },
@@ -98,7 +52,7 @@ const signupAnswers: Partial<Record<ConsentPurpose, boolean>> = {
 };
 
 const rows = () =>
-  withUser(main.db, user.id, (tx) => tx.select().from(consents).orderBy(consents.id));
+  withUser(api.db, user.id, (tx) => tx.select().from(consents).orderBy(consents.id));
 
 describe('at sign-up', () => {
   test('nothing is agreed to until the person says so', async () => {
@@ -152,7 +106,12 @@ describe('at sign-up', () => {
 
   test('malformed decisions are refused', async () => {
     const post = (payload: object) =>
-      app.inject({ method: 'POST', url: '/consents', headers: { cookie: user.cookie }, payload });
+      api.app.inject({
+        method: 'POST',
+        url: '/consents',
+        headers: { cookie: user.cookie },
+        payload,
+      });
     const terms = { purpose: 'terms', version: india.legal.terms.version, granted: true };
     for (const decisions of [[], [terms, terms], [{ ...terms, purpose: 'other' }]]) {
       expect((await post({ source: 'signup', decisions })).statusCode).toBe(400);
@@ -186,7 +145,7 @@ describe('later', () => {
   });
 
   test('new wording means asking again', async () => {
-    await withUser(main.db, user.id, (tx) =>
+    await withUser(api.db, user.id, (tx) =>
       tx.insert(consents).values(
         consentPurposes.map((purpose) => ({
           userId: user.id,
@@ -207,11 +166,11 @@ describe('later', () => {
 
 test("one person's consents say nothing about another's", async () => {
   await decide(signupAnswers);
-  expect((await read(await signUp())).complete).toBe(false);
+  expect((await read(await api.signUp())).complete).toBe(false);
 });
 
 test('signed out, there is nothing to read or record', async () => {
-  expect((await app.inject({ url: '/consents' })).statusCode).toBe(401);
+  expect((await api.app.inject({ url: '/consents' })).statusCode).toBe(401);
   user = { id: '', cookie: '' };
   expect((await decide(signupAnswers)).statusCode).toBe(401);
 });

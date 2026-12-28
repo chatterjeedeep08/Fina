@@ -41,9 +41,15 @@ importers:
       '@fastify/swagger':
         specifier: 9.10.0
         version: 9.10.0
+      '@fina/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@fina/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fina/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@fina/jurisdictions':
         specifier: workspace:*
         version: link:../../packages/jurisdictions
@@ -99,6 +105,9 @@ importers:
       '@fina/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@fina/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@fina/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -245,6 +254,10 @@ importers:
         version: 5.0.1
 
   packages/jurisdictions:
+    dependencies:
+      '@fina/domain':
+        specifier: workspace:*
+        version: link:../domain
     devDependencies:
       '@fina/config':
         specifier: workspace:*

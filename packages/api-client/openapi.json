@@ -491,6 +491,1245 @@
           }
         }
       }
+    },
+    "/profile": {
+      "get": {
+        "operationId": "getProfile",
+        "summary": "The signed-in user's financial profile, and the onboarding step they are on",
+        "tags": ["profile"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "country",
+                        "income",
+                        "household",
+                        "fixed_costs",
+                        "debts",
+                        "risk",
+                        "tax",
+                        "done"
+                      ]
+                    },
+                    "countries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": ["INR", "EUR", "USD"]
+                          },
+                          "locale": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["code", "name", "currency", "locale"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "answers": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": ["INR", "EUR", "USD"]
+                                },
+                                "locale": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["code", "name", "currency", "locale"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "income": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "monthly": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amountMinor": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "enum": ["INR", "EUR", "USD"]
+                                    }
+                                  },
+                                  "required": ["amountMinor", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "frequency": {
+                                  "type": "string",
+                                  "enum": ["monthly", "weekly", "irregular"]
+                                },
+                                "stability": {
+                                  "type": "string",
+                                  "enum": ["salaried", "variable", "business"]
+                                }
+                              },
+                              "required": ["monthly", "frequency", "stability"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "household": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "dependants": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 20
+                                },
+                                "sharesCosts": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["dependants", "sharesCosts"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "fixed_costs": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "monthly": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amountMinor": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "enum": ["INR", "EUR", "USD"]
+                                    }
+                                  },
+                                  "required": ["amountMinor", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "breakdown": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "housing": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "utilities": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "school_fees": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "other": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": ["housing", "utilities", "school_fees", "other"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "hasEmergencyFund": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["monthly", "breakdown", "hasEmergencyFund"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "debts": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "credit_card",
+                                          "personal_loan",
+                                          "home_loan",
+                                          "vehicle_loan",
+                                          "other"
+                                        ]
+                                      },
+                                      "outstanding": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "string"
+                                              },
+                                              "currency": {
+                                                "type": "string",
+                                                "enum": ["INR", "EUR", "USD"]
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "annualRate": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": ["type", "outstanding", "annualRate"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": ["items"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "risk": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "answers": {
+                                  "type": "object",
+                                  "properties": {
+                                    "horizon": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "range": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "experience": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "cushion": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    }
+                                  },
+                                  "required": ["horizon", "loss", "range", "experience", "cushion"],
+                                  "additionalProperties": false
+                                },
+                                "appetite": {
+                                  "type": "string",
+                                  "enum": ["cautious", "balanced", "adventurous"]
+                                }
+                              },
+                              "required": ["answers", "appetite"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tax": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "regime": {
+                                  "type": "string",
+                                  "enum": ["old", "new", "unsure"]
+                                }
+                              },
+                              "required": ["regime"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "country",
+                        "income",
+                        "household",
+                        "fixed_costs",
+                        "debts",
+                        "risk",
+                        "tax"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["step", "countries", "answers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "answerProfileStep",
+        "summary": "Answer one onboarding step, or change an earlier answer",
+        "tags": ["profile"],
+        "description": "Steps are answered in order. Answering the current one moves on to the next; answering an earlier one again changes it and nothing else.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["country"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "countryCode": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{2}$"
+                          }
+                        },
+                        "required": ["countryCode"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["income"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "monthly": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9]\\d*)$"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": ["INR", "EUR", "USD"]
+                              }
+                            },
+                            "required": ["amountMinor", "currency"]
+                          },
+                          "frequency": {
+                            "type": "string",
+                            "enum": ["monthly", "weekly", "irregular"]
+                          },
+                          "stability": {
+                            "type": "string",
+                            "enum": ["salaried", "variable", "business"]
+                          }
+                        },
+                        "required": ["monthly", "frequency", "stability"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["household"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "dependants": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 20
+                          },
+                          "sharesCosts": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["dependants", "sharesCosts"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["fixed_costs"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "monthly": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^-?(0|[1-9]\\d*)$"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": ["INR", "EUR", "USD"]
+                              }
+                            },
+                            "required": ["amountMinor", "currency"]
+                          },
+                          "breakdown": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "housing": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9]\\d*)$"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "enum": ["INR", "EUR", "USD"]
+                                      }
+                                    },
+                                    "required": ["amountMinor", "currency"]
+                                  },
+                                  "utilities": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9]\\d*)$"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "enum": ["INR", "EUR", "USD"]
+                                      }
+                                    },
+                                    "required": ["amountMinor", "currency"]
+                                  },
+                                  "school_fees": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9]\\d*)$"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "enum": ["INR", "EUR", "USD"]
+                                      }
+                                    },
+                                    "required": ["amountMinor", "currency"]
+                                  },
+                                  "other": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMinor": {
+                                        "type": "string",
+                                        "pattern": "^-?(0|[1-9]\\d*)$"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "enum": ["INR", "EUR", "USD"]
+                                      }
+                                    },
+                                    "required": ["amountMinor", "currency"]
+                                  }
+                                },
+                                "required": ["housing", "utilities", "school_fees", "other"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hasEmergencyFund": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["monthly", "breakdown", "hasEmergencyFund"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["debts"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "items": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "credit_card",
+                                    "personal_loan",
+                                    "home_loan",
+                                    "vehicle_loan",
+                                    "other"
+                                  ]
+                                },
+                                "outstanding": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "amountMinor": {
+                                          "type": "string",
+                                          "pattern": "^-?(0|[1-9]\\d*)$"
+                                        },
+                                        "currency": {
+                                          "type": "string",
+                                          "enum": ["INR", "EUR", "USD"]
+                                        }
+                                      },
+                                      "required": ["amountMinor", "currency"]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "annualRate": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["type", "outstanding", "annualRate"]
+                            }
+                          }
+                        },
+                        "required": ["items"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["risk"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "answers": {
+                            "type": "object",
+                            "properties": {
+                              "horizon": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3
+                              },
+                              "loss": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3
+                              },
+                              "range": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3
+                              },
+                              "experience": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3
+                              },
+                              "cushion": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 3
+                              }
+                            },
+                            "required": ["horizon", "loss", "range", "experience", "cushion"]
+                          }
+                        },
+                        "required": ["answers"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "enum": ["tax"]
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "regime": {
+                            "type": "string",
+                            "enum": ["old", "new", "unsure"]
+                          }
+                        },
+                        "required": ["regime"]
+                      }
+                    },
+                    "required": ["step", "answer"]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "country",
+                        "income",
+                        "household",
+                        "fixed_costs",
+                        "debts",
+                        "risk",
+                        "tax",
+                        "done"
+                      ]
+                    },
+                    "countries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": ["INR", "EUR", "USD"]
+                          },
+                          "locale": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["code", "name", "currency", "locale"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "answers": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": ["INR", "EUR", "USD"]
+                                },
+                                "locale": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["code", "name", "currency", "locale"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "income": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "monthly": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amountMinor": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "enum": ["INR", "EUR", "USD"]
+                                    }
+                                  },
+                                  "required": ["amountMinor", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "frequency": {
+                                  "type": "string",
+                                  "enum": ["monthly", "weekly", "irregular"]
+                                },
+                                "stability": {
+                                  "type": "string",
+                                  "enum": ["salaried", "variable", "business"]
+                                }
+                              },
+                              "required": ["monthly", "frequency", "stability"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "household": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "dependants": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 20
+                                },
+                                "sharesCosts": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["dependants", "sharesCosts"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "fixed_costs": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "monthly": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amountMinor": {
+                                      "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "enum": ["INR", "EUR", "USD"]
+                                    }
+                                  },
+                                  "required": ["amountMinor", "currency"],
+                                  "additionalProperties": false
+                                },
+                                "breakdown": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "housing": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "utilities": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "school_fees": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        },
+                                        "other": {
+                                          "type": "object",
+                                          "properties": {
+                                            "amountMinor": {
+                                              "type": "string"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "enum": ["INR", "EUR", "USD"]
+                                            }
+                                          },
+                                          "required": ["amountMinor", "currency"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": ["housing", "utilities", "school_fees", "other"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "hasEmergencyFund": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["monthly", "breakdown", "hasEmergencyFund"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "debts": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "credit_card",
+                                          "personal_loan",
+                                          "home_loan",
+                                          "vehicle_loan",
+                                          "other"
+                                        ]
+                                      },
+                                      "outstanding": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "string"
+                                              },
+                                              "currency": {
+                                                "type": "string",
+                                                "enum": ["INR", "EUR", "USD"]
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "annualRate": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": ["type", "outstanding", "annualRate"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": ["items"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "risk": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "answers": {
+                                  "type": "object",
+                                  "properties": {
+                                    "horizon": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "range": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "experience": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    },
+                                    "cushion": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 3
+                                    }
+                                  },
+                                  "required": ["horizon", "loss", "range", "experience", "cushion"],
+                                  "additionalProperties": false
+                                },
+                                "appetite": {
+                                  "type": "string",
+                                  "enum": ["cautious", "balanced", "adventurous"]
+                                }
+                              },
+                              "required": ["answers", "appetite"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tax": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "regime": {
+                                  "type": "string",
+                                  "enum": ["old", "new", "unsure"]
+                                }
+                              },
+                              "required": ["regime"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "country",
+                        "income",
+                        "household",
+                        "fixed_costs",
+                        "debts",
+                        "risk",
+                        "tax"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["step", "countries", "answers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

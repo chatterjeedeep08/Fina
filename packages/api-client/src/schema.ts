@@ -76,6 +76,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The signed-in user's financial profile, and the onboarding step they are on */
+    get: operations['getProfile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Answer one onboarding step, or change an earlier answer
+     * @description Steps are answered in order. Answering the current one moves on to the next; answering an earlier one again changes it and nothing else.
+     */
+    patch: operations['answerProfileStep'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -307,6 +328,421 @@ export interface operations {
       };
       /** @description Default Response */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+    };
+  };
+  getProfile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Default Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            step:
+              | 'country'
+              | 'income'
+              | 'household'
+              | 'fixed_costs'
+              | 'debts'
+              | 'risk'
+              | 'tax'
+              | 'done';
+            countries: {
+              code: string;
+              name: string;
+              /** @enum {string} */
+              currency: 'INR' | 'EUR' | 'USD';
+              locale: string;
+            }[];
+            answers: {
+              country: {
+                code: string;
+                name: string;
+                /** @enum {string} */
+                currency: 'INR' | 'EUR' | 'USD';
+                locale: string;
+              } | null;
+              income: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                /** @enum {string} */
+                frequency: 'monthly' | 'weekly' | 'irregular';
+                /** @enum {string} */
+                stability: 'salaried' | 'variable' | 'business';
+              } | null;
+              household: {
+                dependants: number;
+                sharesCosts: boolean;
+              } | null;
+              fixed_costs: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                breakdown: {
+                  housing: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  utilities: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  school_fees: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  other: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                } | null;
+                hasEmergencyFund: boolean;
+              } | null;
+              debts: {
+                items: {
+                  /** @enum {string} */
+                  type: 'credit_card' | 'personal_loan' | 'home_loan' | 'vehicle_loan' | 'other';
+                  outstanding: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  } | null;
+                  annualRate: string | null;
+                }[];
+              } | null;
+              risk: {
+                answers: {
+                  horizon: number;
+                  loss: number;
+                  range: number;
+                  experience: number;
+                  cushion: number;
+                };
+                /** @enum {string} */
+                appetite: 'cautious' | 'balanced' | 'adventurous';
+              } | null;
+              tax: {
+                /** @enum {string} */
+                regime: 'old' | 'new' | 'unsure';
+              } | null;
+            };
+          };
+        };
+      };
+      /** @description Default Response */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+    };
+  };
+  answerProfileStep: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json':
+          | {
+              /** @enum {string} */
+              step: 'country';
+              answer: {
+                countryCode: string;
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'income';
+              answer: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                /** @enum {string} */
+                frequency: 'monthly' | 'weekly' | 'irregular';
+                /** @enum {string} */
+                stability: 'salaried' | 'variable' | 'business';
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'household';
+              answer: {
+                dependants: number;
+                sharesCosts: boolean;
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'fixed_costs';
+              answer: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                breakdown: {
+                  housing: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  utilities: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  school_fees: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  other: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                } | null;
+                hasEmergencyFund: boolean;
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'debts';
+              answer: {
+                items: {
+                  /** @enum {string} */
+                  type: 'credit_card' | 'personal_loan' | 'home_loan' | 'vehicle_loan' | 'other';
+                  outstanding: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  } | null;
+                  annualRate: string | null;
+                }[];
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'risk';
+              answer: {
+                answers: {
+                  horizon: number;
+                  loss: number;
+                  range: number;
+                  experience: number;
+                  cushion: number;
+                };
+              };
+            }
+          | {
+              /** @enum {string} */
+              step: 'tax';
+              answer: {
+                /** @enum {string} */
+                regime: 'old' | 'new' | 'unsure';
+              };
+            };
+      };
+    };
+    responses: {
+      /** @description Default Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            step:
+              | 'country'
+              | 'income'
+              | 'household'
+              | 'fixed_costs'
+              | 'debts'
+              | 'risk'
+              | 'tax'
+              | 'done';
+            countries: {
+              code: string;
+              name: string;
+              /** @enum {string} */
+              currency: 'INR' | 'EUR' | 'USD';
+              locale: string;
+            }[];
+            answers: {
+              country: {
+                code: string;
+                name: string;
+                /** @enum {string} */
+                currency: 'INR' | 'EUR' | 'USD';
+                locale: string;
+              } | null;
+              income: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                /** @enum {string} */
+                frequency: 'monthly' | 'weekly' | 'irregular';
+                /** @enum {string} */
+                stability: 'salaried' | 'variable' | 'business';
+              } | null;
+              household: {
+                dependants: number;
+                sharesCosts: boolean;
+              } | null;
+              fixed_costs: {
+                monthly: {
+                  amountMinor: string;
+                  /** @enum {string} */
+                  currency: 'INR' | 'EUR' | 'USD';
+                };
+                breakdown: {
+                  housing: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  utilities: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  school_fees: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                  other: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  };
+                } | null;
+                hasEmergencyFund: boolean;
+              } | null;
+              debts: {
+                items: {
+                  /** @enum {string} */
+                  type: 'credit_card' | 'personal_loan' | 'home_loan' | 'vehicle_loan' | 'other';
+                  outstanding: {
+                    amountMinor: string;
+                    /** @enum {string} */
+                    currency: 'INR' | 'EUR' | 'USD';
+                  } | null;
+                  annualRate: string | null;
+                }[];
+              } | null;
+              risk: {
+                answers: {
+                  horizon: number;
+                  loss: number;
+                  range: number;
+                  experience: number;
+                  cushion: number;
+                };
+                /** @enum {string} */
+                appetite: 'cautious' | 'balanced' | 'adventurous';
+              } | null;
+              tax: {
+                /** @enum {string} */
+                regime: 'old' | 'new' | 'unsure';
+              } | null;
+            };
+          };
+        };
+      };
+      /** @description Default Response */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code: string;
+            message: string;
+          };
+        };
+      };
+      /** @description Default Response */
+      403: {
         headers: {
           [name: string]: unknown;
         };

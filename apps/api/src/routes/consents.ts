@@ -1,6 +1,6 @@
 import { desc, schema, type Tx } from '@fina/db';
 import { consentPurposes, india, isRequired, type ConsentPurpose } from '@fina/jurisdictions';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorResponse } from '../auth/plugin';
@@ -62,6 +62,19 @@ async function currentConsents(tx: Tx): Promise<z.infer<typeof consentsResponse>
     };
   });
   return { complete: items.every((i) => i.granted || !i.required), items, grievance };
+}
+
+/**
+ * preHandler for routes that handle financial data, after app.requireUser:
+ * answers 403 until every required item is agreed to in its current wording.
+ */
+export async function requireConsent(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const { complete } = await req.withUser((tx) => currentConsents(tx));
+  if (!complete) {
+    await reply
+      .code(403)
+      .send({ code: 'CONSENT_REQUIRED', message: 'Agree to the required items first' });
+  }
 }
 
 export const consentRoutes: FastifyPluginAsync = (fastify) => {

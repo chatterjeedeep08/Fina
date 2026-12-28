@@ -15,5 +15,8 @@
   "devDependencies": {
     "@fina/config": "workspace:*",
     "tsx": "4.23.16"
+  },
+  "dependencies": {
+    "@fina/domain": "workspace:*"
   }
 }
