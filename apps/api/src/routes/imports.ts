@@ -16,7 +16,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorResponse } from '../auth/plugin';
-import { FileProblem, readRows } from '../imports/read-file';
+import { FileProblem } from '../imports/problem';
+import { readRows } from '../imports/read-file';
 import { hideNumbers, readLayout, readLines } from '../imports/statement';
 import { accountNotFound, idParams, toCurrency } from './accounts';
 import { requireConsent } from './consents';
@@ -29,7 +30,8 @@ const SAMPLE = 10;
 /** Rows in one INSERT. Postgres takes 65,535 parameters at most. */
 const CHUNK = 1000;
 
-const rowsOf = (file: string) => readRows(Buffer.from(file, 'base64'));
+const rowsOf = ({ file, password }: z.infer<typeof StatementFile>) =>
+  readRows(Buffer.from(file, 'base64'), password);
 
 async function findAccount(tx: Tx, id: string) {
   const [account] = await tx.select().from(moneyAccounts).where(eq(moneyAccounts.id, id));
@@ -140,7 +142,7 @@ export const importRoutes: FastifyPluginAsync = (fastify) => {
       },
     },
     async (req, reply) => {
-      const rows = await rowsOf(req.body.file);
+      const rows = await rowsOf(req.body);
       return req.withUser(async (tx) => {
         const account = await findAccount(tx, req.body.accountId);
         if (!account) return reply.code(404).send(accountNotFound);
@@ -178,7 +180,7 @@ export const importRoutes: FastifyPluginAsync = (fastify) => {
       },
     },
     async (req, reply) => {
-      const rows = await rowsOf(req.body.file);
+      const rows = await rowsOf(req.body);
       return req.withUser(async (tx) => {
         const account = await findAccount(tx, req.body.accountId);
         if (!account) return reply.code(404).send(accountNotFound);
@@ -227,7 +229,7 @@ export const importRoutes: FastifyPluginAsync = (fastify) => {
       },
     },
     async (req, reply) => {
-      const rows = await rowsOf(req.body.file);
+      const rows = await rowsOf(req.body);
       return req.withUser(async (tx, userId) => {
         const { accountId, columns, fileName } = req.body;
         // Locked, so the same file sent twice at once is imported once.

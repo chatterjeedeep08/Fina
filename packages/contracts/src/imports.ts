@@ -34,6 +34,8 @@ const file = {
   accountId: z.uuid(),
   /** The file itself, in base64. It is read and never kept. */
   file: z.string().min(1).max(MAX_FILE_TEXT),
+  /** Opens a PDF that has one. Used to read the file and never kept. */
+  password: z.string().min(1).max(200).optional(),
 };
 
 export const StatementFile = z.object(file);
