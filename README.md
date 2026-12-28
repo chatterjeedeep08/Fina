@@ -48,7 +48,7 @@ pnpm format:check
 - Sign-in codes last 10 minutes and 5 attempts, with 3 sends per address per 15 minutes. Sessions last 30 days from last use. Codes are printed only when `APP_ENV=local`; elsewhere, asking for one answers 503 until an email service is added.
 - The app opens only after every required consent is agreed to in its current wording. `consents` rows are never changed or deleted: each decision is a new row, and the newest one counts.
 - Routes that handle financial data add `requireConsent` after `app.requireUser`: 403 until the required consents are given.
-- Onboarding answers are in `profiles`, saved step by step, so the app resumes at `onboarding_step`.
+- Onboarding answers are in `profiles`, saved step by step, so the app resumes at `onboarding_step`. Settings > About you changes them later through the same `PATCH /profile`.
 - The API and worker connect as `fina_app`, which cannot bypass row-level security. `/health/ready` reports unavailable when connected as any other role.
 - Money is `{ amountMinor: bigint, currency }` in code and `{ "amountMinor": "123", "currency": "INR" }` in JSON. No floats.
 - Logs and Sentry never carry request bodies, query strings, or fields named like amounts, descriptions, merchants or messages.

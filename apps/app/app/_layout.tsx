@@ -15,6 +15,9 @@ import { useProfile } from '../src/use-profile';
 
 export { ErrorBoundary } from 'expo-router';
 
+/** Puts the tabs under a page opened by its address or reloaded, so it has a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   const { scheme } = useTheme();
   return (
@@ -79,6 +82,8 @@ function Pages() {
     <Stack>
       <Stack.Protected guard={view === 'app'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="answers/index" options={{ title: 'About you' }} />
+        <Stack.Screen name="answers/[step]" options={{ title: 'Change your answer' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       </Stack.Protected>
       <Stack.Protected guard={view === 'consent'}>

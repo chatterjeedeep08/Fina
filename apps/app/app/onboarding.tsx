@@ -1,4 +1,4 @@
-import type { Profile, StepAnswer } from '@fina/api-client';
+import type { Profile } from '@fina/api-client';
 import { onboardingSteps, type OnboardingStep } from '@fina/contracts';
 import { useEffect, useState } from 'react';
 import {
@@ -13,17 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authClient } from '../src/auth';
 import { Button } from '../src/controls';
-import {
-  readForm,
-  startForm,
-  stepAfter,
-  stepBefore,
-  stepNumber,
-  type Forms,
-} from '../src/onboarding';
-import { stepBody, stepText, type StepBody } from '../src/OnboardingSteps';
+import { startForm, stepAfter, stepBefore, stepNumber, type Forms } from '../src/onboarding';
+import { StepForm } from '../src/StepForm';
 import { fontSize, space, useTheme } from '../src/theme';
-import { useAnswerStep, useProfile } from '../src/use-profile';
+import { useProfile } from '../src/use-profile';
 
 export default function Onboarding() {
   const { data: profile } = useProfile();
@@ -74,12 +67,8 @@ function StepPage<S extends OnboardingStep>({
 }: StepPageProps<S>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const save = useAnswerStep();
-  const [problem, setProblem] = useState('');
   const [signOutFailed, setSignOutFailed] = useState(false);
 
-  const { countries, answers } = profile;
-  const country = answers.country ?? countries[0];
   const before = stepBefore(step);
 
   // Android's back button goes to the step before instead of closing the app.
@@ -94,31 +83,12 @@ function StepPage<S extends OnboardingStep>({
     };
   }, [before, onBack]);
 
-  if (!country) return null;
-  const form = draft ?? startForm[step](answers, countries);
-  const Body: StepBody<S> = stepBody[step];
-  const { title, lead } = stepText[step];
-
-  function submit(currency: Profile['countries'][number]['currency']) {
-    setSignOutFailed(false);
-    const read = readForm[step](form, currency);
-    if ('problem' in read) {
-      setProblem(read.problem);
-      return;
-    }
-    setProblem('');
-    save.mutate({ step, answer: read.answer } as StepAnswer, { onSuccess: onSaved });
-  }
-
   async function signOut() {
     setSignOutFailed(false);
     const result = await authClient.signOut().catch(() => ({ error: {} }));
     setSignOutFailed(Boolean(result.error));
   }
 
-  const error = signOutFailed
-    ? 'Could not sign out. Check your connection and try again.'
-    : problem || (save.isError ? 'Could not save. Check your connection and try again.' : '');
   const progress = `Step ${String(stepNumber(step))} of ${String(onboardingSteps.length)}`;
 
   return (
@@ -149,55 +119,35 @@ function StepPage<S extends OnboardingStep>({
               />
             ))}
           </View>
-          <Text role="heading" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
-          <Text style={[styles.lead, { color: colors.textMuted }]}>{lead}</Text>
-
-          <View style={styles.body}>
-            <Body
-              form={form}
-              onChange={(next) => {
-                setProblem('');
-                onDraft(next);
-              }}
-              countries={countries}
-              country={country}
-            />
-          </View>
-
-          <Text
-            role="alert"
-            accessibilityLiveRegion="polite"
-            style={[styles.error, { color: colors.negative }]}
-          >
-            {error}
-          </Text>
-          <Button
-            label={stepAfter(step) ? 'Continue' : 'Finish'}
-            busy={save.isPending}
-            onPress={() => {
-              submit(country.currency);
-            }}
+          <StepForm
+            step={step}
+            profile={profile}
+            form={draft ?? startForm[step](profile.answers, profile.countries)}
+            onChange={onDraft}
+            saveLabel={stepAfter(step) ? 'Continue' : 'Finish'}
+            onSaved={onSaved}
+            footer={(saving) =>
+              before === undefined ? (
+                <>
+                  <Button quiet label="Sign out" disabled={saving} onPress={() => void signOut()} />
+                  {signOutFailed && (
+                    <Text role="alert" style={[styles.error, { color: colors.negative }]}>
+                      Could not sign out. Check your connection and try again.
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <Button
+                  quiet
+                  label="Back"
+                  disabled={saving}
+                  onPress={() => {
+                    onBack(before);
+                  }}
+                />
+              )
+            }
           />
-          {before !== undefined && (
-            <Button
-              quiet
-              label="Back"
-              disabled={save.isPending}
-              onPress={() => {
-                onBack(before);
-              }}
-            />
-          )}
-          {before === undefined && (
-            <Button
-              quiet
-              label="Sign out"
-              disabled={save.isPending}
-              onPress={() => void signOut()}
-            />
-          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -211,8 +161,5 @@ const styles = StyleSheet.create({
   progress: { fontSize: fontSize.sm, fontWeight: '600', marginBottom: space.sm },
   bar: { flexDirection: 'row', gap: space.xs, marginBottom: space.lg },
   barPart: { flex: 1, height: 4, borderRadius: 2 },
-  title: { fontSize: fontSize.xl, fontWeight: '700', marginBottom: space.sm },
-  lead: { fontSize: fontSize.md, lineHeight: 24, marginBottom: space.lg },
-  body: { gap: space.lg },
-  error: { fontSize: fontSize.sm, lineHeight: 20, minHeight: 20, marginVertical: space.sm },
+  error: { fontSize: fontSize.sm, lineHeight: 20 },
 });

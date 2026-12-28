@@ -1,8 +1,9 @@
 import type { Profile } from '@fina/api-client';
-import type { OnboardingStep } from '@fina/contracts';
+import { debtTypes, type OnboardingStep } from '@fina/contracts';
 import { formatMoney, riskAppetite, type RiskAppetite, type RiskQuestion } from '@fina/domain';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { appetiteLabel, debtLabel, regimeLabel } from './answer-text';
 import { AmountField, Button, Choices, Field } from './controls';
 import {
   allRiskAnswers,
@@ -252,13 +253,7 @@ function DebtsStep({ form, onChange, country }: StepProps<Forms['debts']>) {
           >
             <Choices
               label={`Debt ${String(i + 1)}`}
-              options={[
-                { value: 'credit_card', label: 'Credit card' },
-                { value: 'personal_loan', label: 'Personal loan' },
-                { value: 'home_loan', label: 'Home loan' },
-                { value: 'vehicle_loan', label: 'Vehicle loan' },
-                { value: 'other', label: 'Something else' },
-              ]}
+              options={debtTypes.map((value) => ({ value, label: debtLabel[value] }))}
               value={debt.type}
               onChange={(type) => {
                 change(debt.key, { type });
@@ -355,25 +350,16 @@ const riskQuestions: {
   },
 ];
 
-const appetiteText: Record<RiskAppetite, StepText> = {
-  cautious: {
-    title: 'Cautious',
-    lead: 'Keeping your money safe matters more to you right now than growing it fast.',
-  },
-  balanced: {
-    title: 'Balanced',
-    lead: 'You can accept some ups and downs for better growth, with a safe base underneath.',
-  },
-  adventurous: {
-    title: 'Comfortable with risk',
-    lead: 'You have the time and the savings to sit through large swings for more growth.',
-  },
+const appetiteText: Record<RiskAppetite, string> = {
+  cautious: 'Keeping your money safe matters more to you right now than growing it fast.',
+  balanced: 'You can accept some ups and downs for better growth, with a safe base underneath.',
+  adventurous: 'You have the time and the savings to sit through large swings for more growth.',
 };
 
 function RiskStep({ form, onChange }: StepProps<Forms['risk']>) {
   const { colors } = useTheme();
   const answers = allRiskAnswers(form);
-  const result = answers && appetiteText[riskAppetite(answers)];
+  const result = answers && riskAppetite(answers);
   return (
     <>
       {riskQuestions.map(({ id, label, options }) => (
@@ -391,8 +377,10 @@ function RiskStep({ form, onChange }: StepProps<Forms['risk']>) {
         {result && (
           <View style={[styles.result, { backgroundColor: colors.surface }]}>
             <Text style={[styles.note, { color: colors.textMuted }]}>Your answers suggest</Text>
-            <Text style={[styles.resultTitle, { color: colors.text }]}>{result.title}</Text>
-            <Text style={[styles.resultText, { color: colors.text }]}>{result.lead}</Text>
+            <Text style={[styles.resultTitle, { color: colors.text }]}>
+              {appetiteLabel[result]}
+            </Text>
+            <Text style={[styles.resultText, { color: colors.text }]}>{appetiteText[result]}</Text>
           </View>
         )}
       </View>
@@ -407,15 +395,19 @@ function TaxStep({ form, onChange }: StepProps<Forms['tax']>) {
       options={[
         {
           value: 'new',
-          label: 'New regime',
+          label: regimeLabel.new,
           hint: 'Lower rates, few deductions. Applies unless you choose the old one.',
         },
         {
           value: 'old',
-          label: 'Old regime',
+          label: regimeLabel.old,
           hint: 'Higher rates, with deductions such as 80C, 80D and HRA.',
         },
-        { value: 'unsure', label: 'Not sure', hint: 'You can still finish.' },
+        {
+          value: 'unsure',
+          label: regimeLabel.unsure,
+          hint: 'You can change this later in Settings.',
+        },
       ]}
       value={form.regime}
       onChange={(regime) => {
