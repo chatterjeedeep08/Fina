@@ -87,6 +87,8 @@ function Pages() {
         <Stack.Screen name="accounts/new" options={{ title: 'Add an account' }} />
         <Stack.Screen name="accounts/[id]/index" options={{ title: 'Account' }} />
         <Stack.Screen name="accounts/[id]/edit" options={{ title: 'Edit account' }} />
+        <Stack.Screen name="accounts/[id]/import" options={{ title: 'Import a statement' }} />
+        <Stack.Screen name="accounts/[id]/imports" options={{ title: 'Imported statements' }} />
         <Stack.Screen name="transactions/index" options={{ title: 'Transactions' }} />
         <Stack.Screen name="transactions/new" options={{ title: 'Add a transaction' }} />
         <Stack.Screen name="transactions/[id]" options={{ title: 'Edit transaction' }} />

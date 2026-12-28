@@ -52,28 +52,17 @@ async function readTransaction(tx: Tx, id: string) {
   return found && toBody(found);
 }
 
-/**
- * What stops a transaction from being in its account, if anything. Holds the
- * account until the end of the database transaction, so its opening date
- * cannot move past this one meanwhile.
- */
+/** What stops a transaction from being in its account, if anything. */
 async function problemWith(
   tx: Tx,
-  t: Pick<z.infer<typeof NewTransaction>, 'accountId' | 'bookedOn' | 'amount'>,
+  t: Pick<z.infer<typeof NewTransaction>, 'accountId' | 'amount'>,
 ) {
   const [account] = await tx
-    .select({ currency: moneyAccounts.currency, openingDate: moneyAccounts.openingDate })
+    .select({ currency: moneyAccounts.currency })
     .from(moneyAccounts)
-    .where(eq(moneyAccounts.id, t.accountId))
-    .for('share');
+    .where(eq(moneyAccounts.id, t.accountId));
   if (!account) return { status: 404, body: accountNotFound } as const;
   if (t.amount.currency !== account.currency) return { status: 400, body: wrongCurrency } as const;
-  if (t.bookedOn < account.openingDate) {
-    return {
-      status: 409,
-      body: { code: 'BEFORE_OPENING_DATE', message: 'The account starts after this date' },
-    } as const;
-  }
   return undefined;
 }
 
@@ -176,7 +165,6 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           401: errorResponse,
           403: errorResponse,
           404: errorResponse,
-          409: errorResponse,
         },
       },
     },
@@ -211,7 +199,6 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           401: errorResponse,
           403: errorResponse,
           404: errorResponse,
-          409: errorResponse,
         },
       },
     },
@@ -219,8 +206,8 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
       req.withUser(async (tx) => {
         const { id } = req.params;
         const { accountId, bookedOn, amount, description, notes } = req.body;
-        // Locked, so two changes at once cannot combine into a date the account
-        // does not cover.
+        // Locked, so two changes at once cannot combine into an amount in the
+        // wrong account.
         await tx
           .select({ id: transactions.id })
           .from(transactions)
@@ -230,7 +217,6 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
         if (!before) return reply.code(404).send(notFound);
         const after = {
           accountId: accountId ?? before.accountId,
-          bookedOn: bookedOn ?? before.bookedOn,
           amount: amount ?? before.amount,
         };
         const problem = await problemWith(tx, after);
@@ -239,10 +225,12 @@ export const transactionRoutes: FastifyPluginAsync = (fastify) => {
           .update(transactions)
           .set({
             accountId: after.accountId,
-            bookedOn: after.bookedOn,
+            bookedOn,
             amountMinor: after.amount.amountMinor,
             description,
             notes,
+            // Undoing an import leaves alone what was moved out of its account.
+            ...(after.accountId !== before.accountId && { importBatchId: null }),
             updatedAt: sql`now()`,
           })
           .where(eq(transactions.id, id))

@@ -154,6 +154,8 @@ export function readTransaction(
   form: TransactionForm,
   accounts: Account[],
   locale: string,
+  /** The transaction being changed. */
+  before?: Transaction,
 ): Read<NewTransaction> {
   const account = accounts.find((a) => a.id === form.accountId);
   if (!account) return { problem: 'Choose an account.' };
@@ -164,7 +166,8 @@ export function readTransaction(
   const bookedOn = parseDay(form.day);
   if (!bookedOn) return { problem: badDay };
   if (bookedOn > today()) return { problem: 'The date cannot be in the future.' };
-  if (bookedOn < account.openingDate) {
+  // Imported ones may be from before the account's start. They can stay there.
+  if (bookedOn < account.openingDate && bookedOn !== before?.bookedOn) {
     return {
       problem: `${account.name} starts on ${showDay(account.openingDate, locale)}. Choose a date from then on, or edit the account to start earlier.`,
     };
@@ -262,10 +265,6 @@ export function byDay(transactions: Transaction[]): DaySection[] {
 export function ledgerErrorText(error: Error): string {
   const { code } = (error.cause ?? {}) as { code?: string };
   switch (code) {
-    case 'EARLIER_TRANSACTIONS':
-      return 'This account has transactions before that date. Choose an earlier one.';
-    case 'BEFORE_OPENING_DATE':
-      return 'The account starts after that date. Choose a later one, or edit the account to start earlier.';
     case 'ACCOUNT_NOT_FOUND':
       return 'This account has been deleted.';
     case 'TRANSACTION_NOT_FOUND':

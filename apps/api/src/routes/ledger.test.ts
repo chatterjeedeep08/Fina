@@ -111,15 +111,15 @@ describe('accounts', () => {
     expect(res.json()).toMatchObject({ ...savings, name: 'Joint', last4: null });
   });
 
-  test('it cannot start after a transaction it already has', async () => {
+  test('what came before it starts does not move the balance', async () => {
     const id = await addAccount();
     await add(id);
-    const res = await call('PATCH', `/accounts/${id}`, { openingDate: '2026-12-06' });
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ code: 'EARLIER_TRANSACTIONS' });
-    expect((await call('PATCH', `/accounts/${id}`, { openingDate: '2026-12-05' })).statusCode).toBe(
-      200,
-    );
+    await add(id, { bookedOn: '2026-11-30' });
+    expect(await balances()).toEqual(['998050']);
+    await call('PATCH', `/accounts/${id}`, { openingDate: '2026-12-06' });
+    expect(await balances()).toEqual(['1000050']);
+    await call('PATCH', `/accounts/${id}`, { openingDate: '2026-11-30' });
+    expect(await balances()).toEqual(['996050']);
   });
 
   test('deleting one deletes its transactions and no others', async () => {
@@ -169,21 +169,6 @@ describe('transactions', () => {
     const res = await call('PATCH', `/transactions/${id}`, { accountId: to, notes: null });
     expect(res.json()).toEqual({ id, accountId: to, ...tea });
     expect(await balances()).toEqual(['1000050', '-2000']);
-  });
-
-  test('none can be dated before the account starts, new, changed or moved', async () => {
-    const id = await addAccount();
-    const later = await addAccount({ openingDate: '2026-12-10' });
-    const existing = await add(id);
-    for (const res of [
-      await call('POST', '/transactions', { accountId: id, ...tea, bookedOn: '2026-11-30' }),
-      await call('PATCH', `/transactions/${existing}`, { bookedOn: '2026-11-30' }),
-      await call('PATCH', `/transactions/${existing}`, { accountId: later }),
-    ]) {
-      expect(res.statusCode).toBe(409);
-      expect(res.json()).toMatchObject({ code: 'BEFORE_OPENING_DATE' });
-    }
-    expect(await balances()).toEqual(['998050', '1000050']);
   });
 
   test.each([
