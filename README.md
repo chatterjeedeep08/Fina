@@ -30,6 +30,20 @@ pnpm turbo lint typecheck test   # the db and api tests need the compose databas
 pnpm format:check
 ```
 
+## Test accounts
+
+`pnpm --filter @fina/api test-accounts` creates five accounts in the local database, with invented people and payments from the last four months. Start the API, sign in with one of the addresses, and take the code from the API's terminal.
+
+| Address                | Situation                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `new@fina.test`        | Signed up a moment ago. Opens on the consent screen                                   |
+| `halfway@fina.test`    | Left onboarding after three steps. Opens on fixed costs                               |
+| `salaried@fina.test`   | Steady salary, saves every month. Bank, credit card and cash accounts                 |
+| `debt@fina.test`       | Little left each month. Owes on a credit card, a personal loan and a scooter loan     |
+| `freelancer@fina.test` | Income in uneven lumps. Many payments, a good number without a category, and a wallet |
+
+Running it again deletes these five and creates them afresh, so anything changed in them is lost. Other accounts are left alone. It refuses to run unless `APP_ENV=local` and the database is on the same computer, and the container image does not include it. The people are in `apps/api/src/test-accounts/people.ts`; never add anything from a real statement.
+
 ## Google sign-in
 
 "Continue with Google" works on web once `apps/api/.env` has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google "Web application" client whose redirect address is `http://localhost:3000/auth/callback/google`. Restart the API after changing them. Without them the button says Google sign-in is not available.

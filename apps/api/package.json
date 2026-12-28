@@ -14,7 +14,8 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "openapi": "tsx src/openapi.ts ../../packages/api-client/openapi.json",
-    "migrate:dev": "tsx --env-file=.env src/migrate.ts"
+    "migrate:dev": "tsx --env-file=.env src/migrate.ts",
+    "test-accounts": "tsx --env-file=.env src/test-accounts.ts"
   },
   "devDependencies": {
     "@fina/config": "workspace:*",
