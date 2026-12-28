@@ -51,6 +51,11 @@ describe('payees', () => {
     ['TO TRANSFER-UPI/DR/··1111/SURESH K/SBIN/suresh.k99/UPI--', 'suresh k'],
     ['POS ··1234 LAKE STORES 2', 'lake stores'],
     ['NEFT CR-CITI0000001-NIMBUS SOFTWARE-ASHA VERMA-··1111', 'nimbus software'],
+    // The bank's code in front of a reference is not who paid.
+    ['NEFT-CITIN··1111-NIMBUS SOFTWARE-SALARY NOV', 'nimbus software'],
+    ['NEFT/CITIN··1111/NIMBUS SOFTWARE/SALARY', 'nimbus software'],
+    ['NEFT CITIN··1111 NIMBUS SOFTWARE', 'nimbus software'],
+    ['RTGS-SBINR··1111-NIMBUS SOFTWARE', 'nimbus software'],
     ['NIMBUS SALARY NOVEMBER 2026', 'nimbus salary'],
     ['··1111 2026', null],
   ])('%s is %s', (description, payee) => {

@@ -53,6 +53,9 @@ function readUpi(text: string): Pick<Described, 'name' | 'handle'> {
 
 const handleOf = (text: string) => text.replace(/\s/g, '').toLowerCase();
 
+/** The bank's code at the start of a reference that was cut: "CITIN" in "CITIN··1234". */
+const CUT_REFERENCE = /[a-z]+··\d+/gi;
+
 const EXCHANGE = /^(bse|nse)$/;
 const MONTH = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/g;
 
@@ -64,11 +67,13 @@ export function describe(text: string): Described {
   const pos = /^(?:pos|ecom|pcd|vps|vin|ips)\b[ /-]*(?:[\dx*·]+[ /-]+)?(.+)$/i.exec(text);
   if (pos) return { upi: false, name: plain(pos[1] ?? ''), handle: '', all };
 
-  // "NEFT CR-IFSC-NAME-own name-reference", "IMPS-reference-NAME-...", "ACH D- NAME-reference"
+  // "NEFT CR-IFSC-NAME-own name-reference", "NEFT-reference-NAME-note",
+  // "IMPS-reference-NAME-...", "ACH D- NAME-reference"
   const moved =
     /^(neft|rtgs|imps|ach|nach|ecs|ft)\b[ -/]*(?:(?:[cd]r?|p2[ap])\b)?[ -/]*(.+)$/i.exec(text);
   if (moved) {
     const named = (moved[2] ?? '')
+      .replace(CUT_REFERENCE, ' ')
       .split(/[-/]/)
       .map(plain)
       .find((part) => part.length > 2 && !EXCHANGE.test(part));
