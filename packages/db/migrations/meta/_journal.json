@@ -57,6 +57,20 @@
       "when": 1798451941793,
       "tag": "0007_profiles_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798453269109,
+      "tag": "0008_rule_params",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798453269927,
+      "tag": "0009_rule_params_read_only",
+      "breakpoints": true
     }
   ]
 }
