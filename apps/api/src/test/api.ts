@@ -1,9 +1,12 @@
-import { createAuthDb, createDb, eq, schema, type Database } from '@fina/db';
+import { createAuthDb, createDb, eq, schema, type Database, type DbHandle } from '@fina/db';
 import { consentPurposes, india } from '@fina/jurisdictions';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { buildApp } from '../app';
 import { appUrl } from './env';
+
+const COMMIT_MS = 30;
 
 export interface TestUser {
   id: string;
@@ -23,6 +26,7 @@ export interface TestApi {
 /** The API against the test database, with sign-in codes kept in memory. */
 export async function startTestApi(): Promise<TestApi> {
   const main = createDb(appUrl, { max: 2 });
+  slowCommits(main);
   const auth = createAuthDb(appUrl, { max: 2 });
   const emails: string[] = [];
   let code = '';
@@ -82,4 +86,27 @@ export async function startTestApi(): Promise<TestApi> {
       await auth.close();
     },
   };
+}
+
+/**
+ * Makes commits that follow a change take a moment. A route that answers
+ * before its changes are committed then fails the first test that reads them
+ * back, instead of once in a while. Reads stay fast, or they would wait it out.
+ */
+function slowCommits({ pool }: DbHandle): void {
+  pool.on('connect', (client) => {
+    const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+    let changed = false;
+    const slowed = async (...args: unknown[]) => {
+      const [first] = args as [string | { text: string }];
+      const text = typeof first === 'string' ? first : first.text;
+      if (/^(insert|update|delete)/i.test(text)) changed = true;
+      if (text === 'commit' && changed) {
+        changed = false;
+        await setTimeout(COMMIT_MS);
+      }
+      return query(...args);
+    };
+    client.query = slowed as typeof client.query;
+  });
 }
