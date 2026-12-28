@@ -21,6 +21,8 @@ We do not sell your data, and we do not use it for advertising.
 
 Companies that host Fina and send its emails process data on our behalf, only to provide the service.
 
+If you turn on usage analytics, another company, PostHog, stores and counts those events on our behalf. The usage analytics text says what they contain.
+
 ## How long we keep it
 
 We keep your data while you have an account. When your account is deleted we delete your data, except anything the law requires us to keep.
