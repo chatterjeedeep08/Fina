@@ -32,6 +32,13 @@ export default function Settings() {
         </Text>
         <Button
           quiet
+          label="About you"
+          onPress={() => {
+            router.push('/answers');
+          }}
+        />
+        <Button
+          quiet
           label="Privacy"
           onPress={() => {
             router.push('/privacy');

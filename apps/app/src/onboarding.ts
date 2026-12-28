@@ -49,8 +49,12 @@ export interface Forms {
 
 type WireMoney = Answer<'income'>['monthly'];
 
-const toPlain = (m: WireMoney): string =>
-  moneyToPlain({ amountMinor: BigInt(m.amountMinor), currency: m.currency });
+export const fromWire = (m: WireMoney): Money => ({
+  amountMinor: BigInt(m.amountMinor),
+  currency: m.currency,
+});
+
+const toPlain = (m: WireMoney): string => moneyToPlain(fromWire(m));
 
 const toWire = (m: Money): WireMoney => ({
   amountMinor: m.amountMinor.toString(),
