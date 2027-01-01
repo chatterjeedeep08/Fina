@@ -30,7 +30,9 @@ test('there is no pack before a country is chosen, then India gets its own', asy
 
 test('the table holds exactly the rules in @fina/jurisdictions', async () => {
   const rows = await api.db.select().from(schema.ruleParams);
-  const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 1);
+  const sortKey = (r: { key: string; validFrom: string }) => `${r.key} ${r.validFrom}`;
+  const byKey = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+    sortKey(a) < sortKey(b) ? -1 : 1;
   expect(rows.sort(byKey)).toEqual(
     india.rules.map((r) => ({ countryCode: 'IN', ...r })).sort(byKey),
   );
