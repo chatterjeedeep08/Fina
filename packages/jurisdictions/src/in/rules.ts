@@ -20,6 +20,17 @@ const section = (number: number, page: string) => ({
   sourceTitle: `Income-tax Act, 2025, section ${String(number)}`,
 });
 
+/**
+ * The Ministry of Finance sets these every quarter, in the last days of the one
+ * before: https://dea.gov.in/budget-division/475. Its orders for October to
+ * December 2026 and January to March 2027 only say "unchanged", so the source
+ * is the page that shows the number.
+ */
+const postOfficeRates = {
+  sourceUrl: 'https://www.indiapost.gov.in/banking-services/savings',
+  sourceTitle: 'India Post, savings scheme rates',
+};
+
 const surchargeTo2Crore: SurchargeBand[] = [
   { above: rupees(50 * LAKH), rate: '10' },
   { above: rupees(CRORE), rate: '15' },
@@ -127,13 +138,18 @@ export const rules: readonly RuleParam[] = [
     ...section(126, 'section-126-96'),
   },
   {
-    // Set every quarter, announced in its last days for the next one.
     key: 'ppf.interest_rate',
     value: '7.1',
     validFrom: '2026-10-01',
     validTo: '2026-12-31',
-    sourceUrl: 'https://dea.gov.in/files/budget_division_documents/R.pdf',
-    sourceTitle: 'Ministry of Finance, small savings rates for October to December 2026',
+    ...postOfficeRates,
+  },
+  {
+    key: 'ppf.interest_rate',
+    value: '7.1',
+    validFrom: '2027-01-01',
+    validTo: '2027-03-31',
+    ...postOfficeRates,
   },
   {
     key: 'epf.contribution',
